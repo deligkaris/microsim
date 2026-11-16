@@ -175,11 +175,38 @@ class TestGetOutcomeHistoryPerWave(unittest.TestCase):
         self.assertEqual(history[OutcomeType.MI][3], 0)
         self.assertEqual(history[OutcomeType.MI][4], 1)
 
-    def test_prior_to_sim_outcomes_excluded(self):
+    def test_prior_to_sim_outcome_sets_history_from_wave_0(self):
         person = self._pop._people.iloc[0]
         person._outcomes[OutcomeType.STROKE].append(
-            (person._age[0], Outcome(OutcomeType.STROKE, False, priorToSim=True))
+            (None, Outcome(OutcomeType.STROKE, False, priorToSim=True))
         )
+        history = Population.get_outcome_history_per_wave(person)
+        self.assertTrue(all(f == 1 for f in history[OutcomeType.STROKE]))
+
+    def test_prior_to_sim_and_in_sim_outcome_history_stays_one(self):
+        person = self._pop._people.iloc[0]
+        person._outcomes[OutcomeType.STROKE].append(
+            (None, Outcome(OutcomeType.STROKE, False, priorToSim=True))
+        )
+        person._outcomes[OutcomeType.STROKE].append(
+            (person._age[2], Outcome(OutcomeType.STROKE, False))
+        )
+        history = Population.get_outcome_history_per_wave(person)
+        self.assertEqual(history[OutcomeType.STROKE], [1] * (person._waveCompleted + 1))
+
+    def test_prior_to_sim_outcome_leaves_other_histories_zero(self):
+        person = self._pop._people.iloc[0]
+        person._outcomes[OutcomeType.STROKE].append(
+            (None, Outcome(OutcomeType.STROKE, False, priorToSim=True))
+        )
+        history = Population.get_outcome_history_per_wave(person)
+        for ot, historyFlags in history.items():
+            if ot != OutcomeType.STROKE:
+                self.assertTrue(all(f == 0 for f in historyFlags))
+
+    def test_outcome_type_not_in_person_outcomes(self):
+        person = self._pop._people.iloc[0]
+        del person._outcomes[OutcomeType.STROKE]
         history = Population.get_outcome_history_per_wave(person)
         self.assertTrue(all(f == 0 for f in history[OutcomeType.STROKE]))
 
@@ -245,6 +272,17 @@ class TestGetAllPersonYearsAsDf(unittest.TestCase):
         df = self._pop.get_all_person_years_as_df()
         self.assertGreater(df["stroke"].sum(), 0)
         self.assertEqual(df["mi"].sum(), 0)
+
+    def test_df_prior_to_sim_stroke_in_history_not_events(self):
+        person = self._pop._people.iloc[0]
+        person._outcomes[OutcomeType.STROKE].append(
+            (None, Outcome(OutcomeType.STROKE, False, priorToSim=True))
+        )
+        df = self._pop.get_all_person_years_as_df()
+        rows = df[df["index"] == person._index]
+        self.assertEqual(len(rows), person._waveCompleted + 1)
+        self.assertTrue((rows["strokeHistory"] == 1).all())
+        self.assertEqual(rows["stroke"].sum(), 0)
 
     def test_df_outcome_columns_are_numeric(self):
         df = self._pop.get_all_person_years_as_df()

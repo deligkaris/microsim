@@ -969,13 +969,14 @@ class Population:
     @staticmethod
     def get_outcome_history_per_wave(person):
         """For each event outcome type, returns a 1/0 list per wave indicating whether
-        the person had the outcome in a previous wave (not the current wave).
-        Excludes priorToSim outcomes. Returns a dictionary keyed by OutcomeType."""
+        the person had the outcome before that wave: a priorToSim outcome (1 from wave 0) or an
+        in-sim outcome in an earlier wave. Returns a dictionary keyed by OutcomeType."""
         flags = Population.get_outcome_flags_per_wave(person)
         history = {}
         for ot, outcomeFlags in flags.items():
             cumulative = [0] * len(outcomeFlags)
-            seen = 0
+            # a baseline outcome is history from the first wave
+            seen = int(ot in person._outcomes and person.has_outcome_prior_to_simulation(ot))
             for i in range(len(outcomeFlags)):
                 cumulative[i] = seen
                 seen = max(seen, outcomeFlags[i])
