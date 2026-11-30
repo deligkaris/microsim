@@ -31,6 +31,11 @@ class CVModelBase(ASCVDOutcomeModel):
         # more details of the optimized intercepts I found from simulations (and then obtained this
         # average I use here)
         self.interceptChangeFor1bpMedsAdded = -0.1103125
+        coefficients = {
+            **coefficients,
+            "tot_chol_hdl_ratio": tot_chol_hdl_ratio,
+            "black_race_x_tot_chol_hdl_ratio": black_race_x_tot_chol_hdl_ratio,
+        }
         super().__init__(
             RegressionModel(
                 coefficients=coefficients,
@@ -38,8 +43,6 @@ class CVModelBase(ASCVDOutcomeModel):
                 residual_mean=0,
                 residual_standard_deviation=0,
             ),
-            tot_chol_hdl_ratio=tot_chol_hdl_ratio,
-            black_race_x_tot_chol_hdl_ratio=black_race_x_tot_chol_hdl_ratio,
             wmhSpecific=wmhSpecific,
         )
 

@@ -7,7 +7,7 @@ Reusable statistical model building blocks — coefficient containers and person
 The `regression_models/` package provides two complementary layers:
 
 1. **Data containers** (`RegressionModel`, `CoxRegressionModel`): passive holders of regression coefficients, standard errors, and residual/hazard parameters loaded from `data/*ModelSpec.json` files.
-2. **Bridge classes** (`LinearRiskFactorModel` and its subclasses): wrap a container, read a `Person`'s attributes via `model_argument_transform.py`, and compute the next risk-factor value or outcome probability.
+2. **Bridge classes** (`LinearRiskFactorModel` and its subclasses): wrap a container and an input table (`model_inputs.py`), and compute the next risk-factor value or outcome probability.
 
 These classes are **generic** — they are not specific to risk factors or outcomes. The same `LinearRiskFactorModel` is instantiated both by `RiskModelRepository` to advance a blood-pressure trajectory and by outcome model repositories to compute stroke probability. For how each domain wires them up, see `../risk_factors/claude.md` and `../outcomes/claude.md`.
 
@@ -23,7 +23,7 @@ These classes are **generic** — they are not specific to risk factors or outco
 - `relative_risk_factor_model.py`: Relative-risk bridge (`RelativeRiskFactorModel`); exponentiates the linear predictor; designed for use in multinomial logistic regression (note: relative risks are not odds ratios).
 - `linear_probability_risk_factor_model.py`: Linear-probability bridge (`LinearProbabilityRiskFactorModel`); adds a residual draw then thresholds at 0.5 to return a boolean.
 - `rounded_linear_risk_factor_model.py`: Rounded-linear bridge (`RoundedLinearRiskFactorModel`); adds a residual draw then rounds to the nearest non-negative integer; used for count-like risk factors (e.g., medication counts).
-- `model_argument_transform.py`: Parameter-name parsing and transform dispatch; converts coefficient key strings (e.g. `"logAge"`, `"meanSbp"`, `"baseLdl"`) into the correct Python operation applied to a `Person` attribute.
+- `model_inputs.py`: Helpers for input tables, which map each coefficient name to a function computing that input from a `Person`.
 
 ## Coefficient Containers
 
@@ -66,11 +66,11 @@ LinearRiskFactorModel
 
 ### `LinearRiskFactorModel`
 
-The core bridge. Wraps a `RegressionModel`, uses `model_argument_transform.py` to resolve each coefficient key to a `Person` attribute, computes the dot-product linear predictor, and optionally exponentiates it (`log_transform=True`).
+The core bridge. Wraps a `RegressionModel` and an input table, computes the linear predictor (intercept + sum of coefficient × input), and optionally exponentiates it (`log_transform=True`). Construction fails if a coefficient has no input.
 
 **Constructor:**
 ```python
-LinearRiskFactorModel(regression_model, log_transform=False)
+LinearRiskFactorModel(regression_model, inputs, log_transform=False)
 ```
 
 **Key methods:**
@@ -78,10 +78,8 @@ LinearRiskFactorModel(regression_model, log_transform=False)
 - `get_risk_for_person(person, rng, years)`: Thin wrapper around `estimate_next_risk`; provided for interface consistency with bridge subclasses.
 - `draw_from_residual_distribution(rng)`: Draws one sample from `N(residual_mean, residual_standard_deviation)` using the supplied RNG.
 - `get_intercept()`: Returns `parameters["Intercept"]`; overridden by `CoxRiskFactorModel` to return `0`.
-- `get_manual_parameters()`: Hook for subclasses to inject coefficient-value pairs that are not stored in the JSON spec (returns `{}` by default).
-- `get_model_argument_for_coeff_name(coeff_name, person)`: Resolves a single coefficient name to a numeric value from the `Person`, applying any transforms registered in `argument_transforms`.
 
-Interaction terms (coefficient names containing `"#"`) are handled by splitting on `"#"` and multiplying the resolved argument values together.
+Interaction terms (e.g. `"lagAge#lagSbp"`) are ordinary entries in the input table that compute the product.
 
 ### `CoxRiskFactorModel`
 
@@ -118,6 +116,7 @@ Extends `LogisticRiskFactorModel` with a person-specific random intercept stored
 ```python
 RandInterceptLogisticRiskFactorModel(
     regression_model,
+    inputs,
     log_transform=False,
     rand_intercept_name=None,  # key into person._randomEffects
 )
@@ -151,68 +150,59 @@ Linear model for non-negative integer outcomes: computes the linear predictor, a
 
 Used for count-like risk factors such as antihypertensive medication counts.
 
-## model_argument_transform.py
+## model_inputs.py
 
-This module is the bridge between coefficient-name strings (as they appear in the JSON spec) and the actual numeric values extracted from a `Person`. It is called once during `LinearRiskFactorModel.__init__` to pre-compute transform chains for every non-intercept coefficient.
+Every bridge model is built with an **input table**: a dict mapping each non-intercept coefficient
+name to a function that computes that input from a `Person`. The model's linear predictor is the
+intercept plus the sum of coefficient × input. Nothing is inferred from the coefficient name, so a
+spec term means exactly what its table entry says, and a coefficient with no entry raises
+`ValueError` when the model is built.
 
-### Transform Classes
+`model_inputs.py` holds the small helpers the tables use:
 
-All transforms implement `AbstractBaseTransform` with a single `apply(value)` method:
-
-| Class | Effect |
+| Helper | Input it builds |
 |---|---|
-| `IndicatorTransform` | Returns `1` if `value == matching_value`, else `0` |
-| `LogTransform` | `np.log(value)` |
-| `MeanTransform` | `np.array(value).mean()` |
-| `SquareTransform` | `value ** 2` |
-| `FirstElementTransform` | `value[0]` (baseline/first wave) |
+| `attr(name)` | a scalar attribute or property as is, `person._<name>` (e.g. `gender`, `black`) |
+| `last(name)` | latest value of a history attribute, `person._<name>[-1]` |
+| `log_last(name)` | `log(person._<name>[-1])` |
+| `indicator(name, value)` | `1` if a static attribute equals `value`, else `0` (the spec's `name[T.value]` term) |
+| `race(person)` | race as the specs see it: Asian maps to white (NHANES has no Asian category) |
+| `race_indicator(value)` | `1` if `race(person) == value`, else `0` (the spec's `raceEthnicity[T.value]` term) |
+| `product(*inputs)` | product of other inputs (the spec's `a#b` interaction term) |
 
-`Transform` is an alias for `AbstractBaseTransform`.
+**No lambdas in tables.** Parallel runs pickle the models to send them to worker processes, and
+lambdas cannot be pickled. Use the helpers above, or a named module-level function for a one-off
+input (e.g. `_square_age` in `outcomes/non_cv_death_model.py`).
 
-### Coefficient-Name Parsing
+Where the tables live:
+- `risk_factors/cohort_inputs.py`: `COHORT_INPUTS`, shared by the 15 cohort risk factor and treatment
+  specs and the AFib incidence model (every cohort spec uses the same `lag<X>`, `meanLag<X>`,
+  `logLag<X>`, demographic and indicator terms).
+- `_INPUTS` next to each other model: AFib prevalence (`risk_factors/afib_model.py`), non-CV death,
+  stroke partition, CV/ASCVD (interaction products such as `lagAge#lagSbp#black` and the
+  cholesterol/HDL ratios), and the stroke NIHSS/subtype models (alcohol category).
 
-`get_argument_transforms(parameter_name)` parses a coefficient key string into `(prop_name, [transforms])` by stripping recognized prefixes left-to-right:
-
-| Prefix (case-insensitive) | Transform appended |
-|---|---|
-| `log` | `LogTransform` |
-| `mean` | `MeanTransform` |
-| `square` | `SquareTransform` |
-| `base` | `FirstElementTransform` |
-| `lag` | no-op (identity); stops parsing |
-| `propname[T.val]` pattern | `IndicatorTransform` with integer `val`; stops parsing |
-| anything else | identity; stops parsing |
-
-Transforms are applied in order (outer prefix first, e.g. `"logMeanSbp"` → `MeanTransform` applied to `person._sbp`, then `LogTransform` applied to the result).
-
-### Public API
-
+Example:
 ```python
-from microsim.regression_models.model_argument_transform import (
-    get_argument_transforms,  # single parameter name → (prop_name, [Transform])
-    get_all_argument_transforms,  # Iterable[str] → {param_name: (prop_name, [Transform])}
-)
-```
+from microsim.regression_models.model_inputs import last, product, race_indicator
 
-**`get_argument_transforms(parameter_name)`**
-- Returns `(expected_prop_name, transforms)` for one coefficient key.
 
-**`get_all_argument_transforms(parameter_names)`**
-- Calls `get_argument_transforms` for each name.
-- Omits names where the lowercased form equals the resolved `prop_name` (i.e., names that need no transformation).
-- Returns a `dict` mapping coefficient names that require transformation to `(prop_name, [transforms])` tuples.
+def _square_age(person):
+    return person._age[-1] ** 2
 
-Example — how `"logMeanSbp"` is resolved:
-```python
-prop_name, transforms = get_argument_transforms("logMeanSbp")
-# prop_name  → "sbp"
-# transforms → [MeanTransform(), LogTransform()]
-# Applied as: LogTransform().apply(MeanTransform().apply(person._sbp))
+
+_INPUTS = {
+    "age": last("age"),
+    "squareAge": _square_age,
+    "lagAge#lagSbp": product(last("age"), last("sbp")),
+    "raceEthnicity[T.4]": race_indicator(4),
+}
+model = LogisticRiskFactorModel(load_regression_model("someModel"), _INPUTS)
 ```
 
 ## Integration with JSON Model Specifications
 
-Model specifications are stored in `data/*CohortModelSpec.json`. Each spec file contains a `coefficients` dict whose keys must match the naming conventions understood by `model_argument_transform.py`. The JSON is loaded by repositories (`CohortRiskModelRepository` in `risk_factors/`, outcome model repositories in `outcomes/`) to construct `RegressionModel` instances, which are then wrapped in the appropriate bridge class.
+Model specifications are stored in `data/*CohortModelSpec.json`. Each spec file contains a `coefficients` dict; every key except `Intercept` must have an entry in the input table the model is built with. The JSON is loaded by repositories (`CohortRiskModelRepository` in `risk_factors/`, outcome model repositories in `outcomes/`) to construct `RegressionModel` instances, which are then wrapped in the appropriate bridge class.
 
 The mapping is:
 
@@ -222,7 +212,7 @@ data/*CohortModelSpec.json
 CohortRiskModelRepository / OutcomeModelRepository
   ↓ constructs
 RegressionModel (or CoxRegressionModel)
-  ↓ wrapped by
+  ↓ wrapped, with an input table, by
 LinearRiskFactorModel (or subclass)
   ↓ called per-person in
 RiskModelRepository.advance_person() / OutcomeModelRepository.get_outcome_for_person()

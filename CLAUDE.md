@@ -222,4 +222,4 @@ class TestPopulation(unittest.TestCase):
 2. **Wave indexing:** Remember waves are 0-indexed after first advance (-1 before any advance)
 3. **Repository access:** Population repositories accessed via `PopulationRepositoryType` enum, not direct dictionary keys
 4. **Random number generation:** Each Person has its own RNG (`_rng`) for reproducibility in multiprocessing
-5. **Model arguments:** Risk factor models use `model_argument_transform.py` to convert Person attributes to model inputs
+5. **Model inputs:** each regression model gets an input table mapping every coefficient name to a function of the Person (`regression_models/model_inputs.py`; cohort specs use `risk_factors/cohort_inputs.py`). A coefficient with no input fails when the model is built

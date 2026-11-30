@@ -2,8 +2,8 @@ from microsim.regression_models.linear_risk_factor_model import LinearRiskFactor
 
 
 class LinearProbabilityRiskFactorModel(LinearRiskFactorModel):
-    def __init__(self, regression_model):
-        super(LinearProbabilityRiskFactorModel, self).__init__(regression_model, False)
+    def __init__(self, regression_model, inputs):
+        super(LinearProbabilityRiskFactorModel, self).__init__(regression_model, inputs, False)
 
     def estimate_next_risk(self, person):
         linearRisk = super(LinearProbabilityRiskFactorModel, self).estimate_next_risk(person)

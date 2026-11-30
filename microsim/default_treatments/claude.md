@@ -188,7 +188,7 @@ statin_at_wave_5 = person._statin[wave]
 
 ### Using Default Treatments in Outcome Models
 
-Default treatments are available in outcome model predictions via `model_argument_transform.py`. For example, statin status affects cardiovascular outcome risk.
+Default treatments are available to outcome models through their input tables (e.g. `statin` and `any_antiHypertensive` in the stroke models' `_INPUTS`).
 
 ### Modifying Default Treatment Logic
 

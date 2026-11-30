@@ -237,12 +237,16 @@ From `outcome.py` lines 3-13, the complete workflow is:
    ```python
    from microsim.regression_models.linear_risk_factor_model import LinearRiskFactorModel
    from microsim.common.data_loader import load_model_spec
+   from microsim.regression_models.model_inputs import last
+
+   # one entry per coefficient in the spec (Intercept excluded)
+   _INPUTS = {"age": last("age"), "sbp": last("sbp")}
 
 
    class NewOutcomeModel(LinearRiskFactorModel):
        def __init__(self):
            model_spec = load_model_spec("NewOutcomeModelSpec")
-           super().__init__(RegressionModel(**model_spec))
+           super().__init__(RegressionModel(**model_spec), _INPUTS)
 
        def get_next_outcome(self, person):
            # Return Outcome instance or None
@@ -303,7 +307,7 @@ From `outcome.py` lines 3-13, the complete workflow is:
 **To add new risk factors to a model:**
 1. Update model specification JSON with new coefficient
 2. Update model's `estimate_next_risk()` arguments if needed
-3. May require changes to `model_argument_transform.py`
+3. Add the new coefficient's input to the model's input table (e.g. `_INPUTS` in the model file); a missing input fails when the model is built
 
 ### Accessing Outcome Data
 
@@ -370,4 +374,4 @@ Helper functions live in `test/helper/` (e.g., `init_vectorized_population_dataf
 - **microsim/risk_factors/claude.md**: For risk factor inputs used in outcome prediction
 - **microsim/trials/claude.md**: For outcome assessment and statistical analysis in trials
 - **person.py**: For outcome storage, tracking, and helper methods
-- **model_argument_transform.py**: For converting Person attributes to model inputs
+- **regression_models/model_inputs.py**: Helpers for the input tables that turn Person attributes into model inputs

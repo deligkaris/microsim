@@ -101,8 +101,8 @@ class Person:
         # instance but everything else is not, eg the lists are created here and not in the
         # build_person method, if all were dictionaries this would be resolved
         # an attempt on this showed that there are deep dependencies on Person attributes,
-        # eg LinearRiskFactorModel.get_model_argument_for_coeff_name expects to finds these
-        # attributes directly on Person instances
+        # eg the model input tables (regression_models/model_inputs.py) read these attributes
+        # directly on Person instances
         # for now I will keep lists of the static, dynamic risk factors etc so that I know how to
         # advance each person even though it is not ideal for memory purposes all Person
         # instances to have exactly the same lists...
@@ -824,7 +824,7 @@ class Person:
 
     @property
     def _diabetes(self):
-        """Regression-model hook: 'diabetes' coefficients resolve here via getattr."""
+        """Read by the CV model's 'diabetes' input."""
         return self.has_diabetes()
 
     # Q: should we make GFR a dynamic risk factor or outcome or leave it as is?

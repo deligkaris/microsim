@@ -1,5 +1,6 @@
 import numpy as np
 from microsim.regression_models.linear_risk_factor_model import LinearRiskFactorModel
+from microsim.regression_models.model_inputs import attr, last, product
 from microsim.treatment_strategies.treatment_strategies import TreatmentStrategiesType
 from microsim.outcomes.outcome import OutcomeType
 from microsim.outcomes.wmh_severity import WMHSeverity
@@ -8,31 +9,46 @@ from microsim.risk_factors.modality import Modality
 # https://annals.org/aim/fullarticle/2683613/[XSLTImagePath]
 
 
+def _tot_chol_hdl_ratio(person):
+    return person._totChol[-1] / person._hdl[-1]
+
+
+def _black_tot_chol_hdl_ratio(person):
+    return person._totChol[-1] / person._hdl[-1] * int(person._black)
+
+
+_age, _sbp, _black = last("age"), last("sbp"), attr("black")
+_treated, _diabetes, _smoker = (
+    attr("any_antiHypertensive"),
+    attr("diabetes"),
+    attr("current_smoker"),
+)
+_INPUTS = {
+    "lagAge": _age,
+    "lagSbp": _sbp,
+    "black": _black,
+    "any_antiHypertensive": _treated,
+    "diabetes": _diabetes,
+    "current_smoker": _smoker,
+    "lagSbp#lagSbp": product(_sbp, _sbp),
+    "lagAge#black": product(_age, _black),
+    "lagAge#lagSbp": product(_age, _sbp),
+    "lagSbp#black": product(_sbp, _black),
+    "lagSbp#any_antiHypertensive": product(_sbp, _treated),
+    "black#any_antiHypertensive": product(_black, _treated),
+    "black#diabetes": product(_black, _diabetes),
+    "black#current_smoker": product(_black, _smoker),
+    "lagSbp#black#any_antiHypertensive": product(_sbp, _black, _treated),
+    "lagAge#lagSbp#black": product(_age, _sbp, _black),
+    "tot_chol_hdl_ratio": _tot_chol_hdl_ratio,
+    "black_race_x_tot_chol_hdl_ratio": _black_tot_chol_hdl_ratio,
+}
+
+
 class ASCVDOutcomeModel(LinearRiskFactorModel):
-    def __init__(
-        self,
-        regression_model,
-        tot_chol_hdl_ratio,
-        black_race_x_tot_chol_hdl_ratio,
-        wmhSpecific=True,
-    ):
-
-        super().__init__(regression_model, False)
-        self._tot_chol_hdl_ratio = tot_chol_hdl_ratio
-        self._black_race_x_tot_chol_hdl_ratio = black_race_x_tot_chol_hdl_ratio
+    def __init__(self, regression_model, wmhSpecific=True):
+        super().__init__(regression_model, _INPUTS, False)
         self.wmhSpecific = wmhSpecific
-
-    def get_manual_parameters(self):
-        return {
-            "tot_chol_hdl_ratio": (
-                self._tot_chol_hdl_ratio,
-                lambda person: person._totChol[-1] / person._hdl[-1],
-            ),
-            "black_race_x_tot_chol_hdl_ratio": (
-                self._black_race_x_tot_chol_hdl_ratio,
-                lambda person: person._totChol[-1] / person._hdl[-1] * int(person._black),
-            ),
-        }
 
     def get_intercept_change_for_person(self, person, interceptChangeFor1bpMedsAdded):
         """Returns a constant factor that is added to the risk for person to reflect the

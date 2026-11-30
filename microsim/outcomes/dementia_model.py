@@ -27,7 +27,7 @@ class DementiaModel(CoxRiskFactorModel):
         populationRecalibration=True,
         riskScaling=1.0,
     ):
-        super().__init__(CoxRegressionModel({}, {}, linearTerm, quadraticTerm), False)
+        super().__init__(CoxRegressionModel({}, {}, linearTerm, quadraticTerm), {}, False)
         self._riskScaling = riskScaling
         if populationRecalibration:
             self.one_year_linear_cumulative_hazard = self.one_year_linear_cumulative_hazard * 0.5

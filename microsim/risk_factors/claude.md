@@ -168,7 +168,7 @@ To add a completely new risk factor:
 3. Add model specification to `data/*CohortModelSpec.json` if using statistical model
 4. Register model in appropriate repository (`risk_model_repository.py` or initialization repository)
 5. Update `person.py` to track the new risk factor
-6. Update `model_argument_transform.py` if the risk factor is used in outcome models
+6. Add it to the input table of every model that uses it (`cohort_inputs.py` for cohort specs, `_INPUTS` in each outcome model file)
 
 ## Common Tasks
 
@@ -187,7 +187,7 @@ age = person._dynamicRiskFactors[wave][DynamicRiskFactorsType.AGE]
 
 ### Using Risk Factors in Outcome Models
 
-Risk factors are automatically transformed into model arguments using `model_argument_transform.py`. This ensures Person attributes are correctly formatted for outcome model predictions.
+Each model has an input table mapping its coefficient names to functions of the Person (helpers in `../regression_models/model_inputs.py`). Cohort specs share `COHORT_INPUTS` in `cohort_inputs.py`; outcome models define `_INPUTS` next to their coefficients.
 
 ### Testing Risk Factor Models
 
@@ -215,4 +215,4 @@ class TestRiskFactorModel(unittest.TestCase):
 - **Outcome models**: `../outcomes/` (outcomes depend on risk factors for predictions)
 - **Treatment strategies**: `../treatment_strategies/` (treatments modify risk factors)
 - **Person class**: `../person.py` (risk factor storage and evolution)
-- **Model argument transformation**: `../regression_models/model_argument_transform.py` (risk factor usage in models)
+- **Model inputs**: `cohort_inputs.py` and `../regression_models/model_inputs.py` (risk factor usage in models)

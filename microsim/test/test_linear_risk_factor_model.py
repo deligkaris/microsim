@@ -10,10 +10,29 @@ from microsim.default_treatments.default_treatments import DefaultTreatmentsType
 from microsim.person.person_factory import PersonFactory
 from microsim.risk_factors.initialization_model_repository import InitializationModelRepository
 
+import pickle
 import unittest
 import pandas as pd
 import numpy as np
 import statsmodels.formula.api as statsmodel
+
+from microsim.regression_models.model_inputs import last, race_indicator
+from microsim.risk_factors.cohort_risk_model_repository import (
+    CohortDynamicRiskFactorModelRepository,
+)
+from microsim.default_treatments.default_treatment_model_repository import (
+    DefaultTreatmentModelRepository,
+)
+from microsim.outcomes.outcome_model_repository import OutcomeModelRepository
+
+INPUTS = {
+    "age": last("age"),
+    "lagSbp": last("sbp"),
+    "meanSbp": lambda p: np.mean(p._sbp),
+    "logMeanSbp": lambda p: np.log(np.mean(p._sbp)),
+    "meanSbp#age": lambda p: np.mean(p._sbp) * p._age[-1],
+    **{f"raceEthnicity[T.{r}]": race_indicator(r) for r in (2, 3, 4, 5)},
+}
 
 
 class TestLinearRiskFactorModel(unittest.TestCase):
@@ -191,7 +210,7 @@ class TestLinearRiskFactorModel(unittest.TestCase):
             self.simpleModelResultSM.params["age"] * self.person._age[-1]
             + self.simpleModelResultSM.params["Intercept"]
         )
-        model = LinearRiskFactorModel(self.simpleModelResult)
+        model = LinearRiskFactorModel(self.simpleModelResult, INPUTS)
 
         actual_model_result = model.estimate_next_risk(self.person)
 
@@ -204,7 +223,7 @@ class TestLinearRiskFactorModel(unittest.TestCase):
             + self.meanModelResultSM.params["meanSbp"] * np.array(testPerson._sbp).mean()
             + self.meanModelResultSM.params["Intercept"]
         )
-        model = LinearRiskFactorModel(self.meanModelResult)
+        model = LinearRiskFactorModel(self.meanModelResult, INPUTS)
 
         actual_model_result = model.estimate_next_risk(testPerson)
 
@@ -218,7 +237,7 @@ class TestLinearRiskFactorModel(unittest.TestCase):
             + self.meanLagModelResultSM.params["lagSbp"] * testPerson._sbp[-1]
             + self.meanLagModelResultSM.params["Intercept"]
         )
-        model = LinearRiskFactorModel(self.meanLagModelResult)
+        model = LinearRiskFactorModel(self.meanLagModelResult, INPUTS)
 
         actual_model_result = model.estimate_next_risk(testPerson)
 
@@ -232,7 +251,7 @@ class TestLinearRiskFactorModel(unittest.TestCase):
             * np.log(np.array(testPerson._sbp).mean())
             + self.logMeanModelResultSM.params["Intercept"]
         )
-        model = LinearRiskFactorModel(self.logMeanModelResult)
+        model = LinearRiskFactorModel(self.logMeanModelResult, INPUTS)
 
         actual_model_result = model.estimate_next_risk(testPerson)
 
@@ -247,7 +266,7 @@ class TestLinearRiskFactorModel(unittest.TestCase):
             + self.raceModelResultSM.params[raceParamName]
             + self.raceModelResultSM.params["Intercept"]
         )
-        model = LinearRiskFactorModel(self.raceModelResult)
+        model = LinearRiskFactorModel(self.raceModelResult, INPUTS)
 
         actual_model_result = model.estimate_next_risk(testPerson)
 
@@ -259,11 +278,24 @@ class TestLinearRiskFactorModel(unittest.TestCase):
             np.array(testPerson._sbp).mean() * testPerson._age[-1] * self.ageSbpInteractionCoeff
             + np.array(testPerson._sbp).mean() * self.sbpInteractionCoeff
         )
-        model = LinearRiskFactorModel(self.interactionModel)
+        model = LinearRiskFactorModel(self.interactionModel, INPUTS)
 
         actual_model_result = model.estimate_next_risk(testPerson)
 
         self.assertAlmostEqual(expected_model_result, actual_model_result, 5)
+
+    def testRepositoriesPickle(self):
+        # parallel runs pickle the models, so input tables must not hold lambdas
+        for repository in (
+            CohortDynamicRiskFactorModelRepository(),
+            DefaultTreatmentModelRepository(),
+            OutcomeModelRepository(),
+        ):
+            pickle.loads(pickle.dumps(repository))
+
+    def testCoefficientWithoutInputFailsAtConstruction(self):
+        with self.assertRaisesRegex(ValueError, "age"):
+            LinearRiskFactorModel(self.simpleModelResult, {})
 
 
 if __name__ == "__main__":

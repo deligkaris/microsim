@@ -4,8 +4,8 @@ import numpy as np
 
 
 class LogisticRiskFactorModel(LinearRiskFactorModel):
-    def __init__(self, regression_model, log_transform=False):
-        super().__init__(regression_model, log_transform)
+    def __init__(self, regression_model, inputs, log_transform=False):
+        super().__init__(regression_model, inputs, log_transform)
 
     def estimate_linear_predictor(self, person):
         return super().estimate_next_risk(person)

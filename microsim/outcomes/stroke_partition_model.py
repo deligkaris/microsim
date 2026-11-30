@@ -1,5 +1,6 @@
 from microsim.regression_models.linear_risk_factor_model import LinearRiskFactorModel
 from microsim.regression_models.regression_model import RegressionModel
+from microsim.regression_models.model_inputs import attr, indicator, last, race_indicator
 from microsim.common.data_loader import load_model_spec
 from microsim.outcomes.outcome import OutcomeType
 from microsim.outcomes.outcome_prevalence_base import OutcomePrevalenceBase
@@ -13,6 +14,15 @@ from microsim.risk_factors.gender import NHANESGender
 from microsim.treatment_strategies.treatment_strategies import TreatmentStrategiesType
 
 import scipy.special as scipySpecial
+
+_INPUTS = {
+    "age": last("age"),
+    "gender": attr("gender"),
+    **{"lag" + rf.capitalize(): last(rf) for rf in ["a1c", "bmi", "dbp", "sbp", "trig"]},
+    **{f"raceEthnicity[T.{r}]": race_indicator(r) for r in (3, 4, 5)},
+    "smokingStatus[T.1]": indicator("smokingStatus", 1),
+    "smokingStatus[T.2]": indicator("smokingStatus", 2),
+}
 
 # there are 2 approaches that can be taken with partition models
 # 1: this model asks the CVModel to see if there was an cv outcome for this person, and that
@@ -35,7 +45,7 @@ class StrokePartitionModel(LinearRiskFactorModel):
         # is -2.3109730587083006
         if intercept is not None:
             model_spec["coefficients"]["Intercept"] = intercept
-        super().__init__(RegressionModel(**model_spec))
+        super().__init__(RegressionModel(**model_spec), _INPUTS)
         self._stroke_case_fatality = 0.15
         self._stroke_secondary_case_fatality = 0.15
         # this is the mean change of the intercept for each bpMedAdded

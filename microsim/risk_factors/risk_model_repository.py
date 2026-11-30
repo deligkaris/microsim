@@ -7,6 +7,7 @@ from microsim.regression_models.rounded_linear_risk_factor_model import (
 )
 from microsim.common.data_loader import load_regression_model
 from microsim.risk_factors.risk_factor_bounds import RiskFactorBounds
+from microsim.risk_factors.cohort_inputs import COHORT_INPUTS
 
 
 class BoundedRiskFactorModel:
@@ -24,6 +25,8 @@ class BoundedRiskFactorModel:
 
 
 class RiskModelRepository:
+    """The _initialize_* helpers load cohort specs, so their models use COHORT_INPUTS."""
+
     def __init__(self):
         self._repository = {}
 
@@ -32,12 +35,12 @@ class RiskModelRepository:
 
     def _initialize_linear_risk_model(self, referenceName, modelName, log=False):
         model = load_regression_model(modelName)
-        self._repository[referenceName] = LinearRiskFactorModel(model, log)
+        self._repository[referenceName] = LinearRiskFactorModel(model, COHORT_INPUTS, log)
 
     def _initialize_linear_probability_risk_model(self, referenceName, modelName):
         model = load_regression_model(modelName)
-        self._repository[referenceName] = LinearProbabilityRiskFactorModel(model)
+        self._repository[referenceName] = LinearProbabilityRiskFactorModel(model, COHORT_INPUTS)
 
     def _initialize_int_rounded_linear_risk_model(self, referenceName, modelName):
         model = load_regression_model(modelName)
-        self._repository[referenceName] = RoundedLinearRiskFactorModel(model)
+        self._repository[referenceName] = RoundedLinearRiskFactorModel(model, COHORT_INPUTS)

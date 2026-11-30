@@ -7,6 +7,7 @@ from microsim.risk_factors.pvd_model import PVDIncidenceModel
 from microsim.risk_factors.age_model import AgeModel
 from microsim.risk_factors.afib_model import AFibIncidenceModel
 from microsim.risk_factors.risk_factor import StaticRiskFactorsType, DynamicRiskFactorsType
+from microsim.risk_factors.cohort_inputs import COHORT_INPUTS
 
 
 class CohortStaticRiskFactorModelRepository:
@@ -27,7 +28,7 @@ class CohortDynamicRiskFactorModelRepository(RiskModelRepository):
         self._repository[DynamicRiskFactorsType.PVD.value] = PVDIncidenceModel()
         self._repository[DynamicRiskFactorsType.AGE.value] = AgeModel()
         self._repository[DynamicRiskFactorsType.ALCOHOL_PER_WEEK.value] = AlcoholModel(
-            load_regression_model("alcoholDrinksPerWeekCohortModel")
+            load_regression_model("alcoholDrinksPerWeekCohortModel"), COHORT_INPUTS
         )
 
         self._initialize_linear_risk_model(DynamicRiskFactorsType.HDL.value, "hdlCohortModel")

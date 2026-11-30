@@ -6,8 +6,8 @@ import numpy as np
 
 
 class RandInterceptLogisticRiskFactorModel(LogisticRiskFactorModel):
-    def __init__(self, regression_model, log_transform=False, rand_intercept_name=None):
-        super().__init__(regression_model, log_transform)
+    def __init__(self, regression_model, inputs, log_transform=False, rand_intercept_name=None):
+        super().__init__(regression_model, inputs, log_transform)
         self._rand_intercept_name = rand_intercept_name
         self._rand_intercept_sd = regression_model._residual_standard_deviation
         self._rand_intercept_mean = regression_model._residual_mean

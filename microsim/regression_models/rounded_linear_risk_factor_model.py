@@ -2,8 +2,8 @@ from microsim.regression_models.linear_risk_factor_model import LinearRiskFactor
 
 
 class RoundedLinearRiskFactorModel(LinearRiskFactorModel):
-    def __init__(self, regression_model):
-        super(RoundedLinearRiskFactorModel, self).__init__(regression_model, False)
+    def __init__(self, regression_model, inputs):
+        super(RoundedLinearRiskFactorModel, self).__init__(regression_model, inputs, False)
 
     # apply inverse logit to the linear predictor
     def estimate_next_risk(self, person):

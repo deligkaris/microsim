@@ -1,10 +1,30 @@
 from microsim.regression_models.logistic_risk_factor_model import LogisticRiskFactorModel
 from microsim.common.data_loader import load_model_spec
 from microsim.regression_models.regression_model import RegressionModel
+from microsim.regression_models.model_inputs import attr, indicator, last, race_indicator
 from microsim.outcomes.outcome import Outcome, OutcomeType
 from microsim.risk_factors.modality import Modality
 
 import numpy as np
+
+
+def _square_age(person):
+    return person._age[-1] ** 2
+
+
+_INPUTS = {
+    **{rf: last(rf) for rf in ["a1c", "age", "bmi", "hdl", "ldl", "totChol", "trig"]},
+    # NHANES meanSBP/meanDBP average one exam's readings, so they are the current value
+    "meanSbp": last("sbp"),
+    "meanDbp": last("dbp"),
+    "squareAge": _square_age,
+    "gender": attr("gender"),
+    "mi": attr("mi"),
+    "stroke": attr("stroke"),
+    **{f"raceEthnicity[T.{r}]": race_indicator(r) for r in (2, 3, 4, 5)},
+    "smokingStatus[T.1]": indicator("smokingStatus", 1),
+    "smokingStatus[T.2]": indicator("smokingStatus", 2),
+}
 
 
 # this class represents non CV mortality
@@ -15,7 +35,7 @@ class NonCVDeathModel(LogisticRiskFactorModel):
         # buildNHANESMortalityModel
         modelSpec["coefficients"]["age"] = modelSpec["coefficients"]["age"] * (-1)
         modelSpec["coefficients"]["squareAge"] = modelSpec["coefficients"]["squareAge"] * 4
-        super().__init__(RegressionModel(**modelSpec), False)
+        super().__init__(RegressionModel(**modelSpec), _INPUTS, False)
         self.wmhSpecific = wmhSpecific
         self._riskScaling = riskScaling
 

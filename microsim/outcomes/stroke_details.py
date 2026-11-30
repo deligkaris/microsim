@@ -2,20 +2,32 @@ from microsim.regression_models.linear_risk_factor_model import LinearRiskFactor
 from microsim.regression_models.relative_risk_factor_model import RelativeRiskFactorModel
 from microsim.outcomes.stroke_outcome import StrokeSubtype, StrokeType
 from microsim.regression_models.regression_model import RegressionModel
+from microsim.regression_models.model_inputs import attr, indicator, last
 from microsim.risk_factors.alcohol_category import AlcoholCategory
 
 
-class AlcoholCategoryInputMixin:
+def _alcohol_category(person):
     # the source fits coded alcohol as a category (alcperwk_sim); persons store drinks/week
-    def get_model_argument_for_coeff_name(self, coeff_name, person):
-        if coeff_name == "alcoholDrinksPerWeek":
-            return int(
-                AlcoholCategory.get_category_for_consumption(person._alcoholDrinksPerWeek[-1])
-            )
-        return super().get_model_argument_for_coeff_name(coeff_name, person)
+    return int(AlcoholCategory.get_category_for_consumption(person._alcoholDrinksPerWeek[-1]))
 
 
-class StrokeNihssModel(AlcoholCategoryInputMixin, LinearRiskFactorModel):
+# inputs shared by the NIHSS and stroke subtype models
+_INPUTS = {
+    **{
+        rf: last(rf)
+        for rf in ["age", "anyPhysicalActivity", "afib", "statin", "sbp", "dbp", "hdl", "totChol"]
+        + ["bmi", "ldl", "trig", "a1c", "waist", "creatinine"]
+    },
+    "any_antiHypertensive": attr("any_antiHypertensive"),
+    "alcoholDrinksPerWeek": _alcohol_category,
+    "gender[T.1]": indicator("gender", 1),
+    "gender[T.2]": indicator("gender", 2),
+    **{f"education[T.{e}]": indicator("education", e) for e in (1, 2, 3, 4, 5)},
+    "smokingStatus[T.2]": indicator("smokingStatus", 2),
+}
+
+
+class StrokeNihssModel(LinearRiskFactorModel):
     def __init__(self):
         self._model = {
             "coefficients": {
@@ -51,7 +63,7 @@ class StrokeNihssModel(AlcoholCategoryInputMixin, LinearRiskFactorModel):
         }
 
         self._regressionModel = RegressionModel(**self._model)
-        super().__init__(self._regressionModel)
+        super().__init__(self._regressionModel, _INPUTS)
 
     def estimate_next_risk(self, person):
         # constrain regression results
@@ -78,7 +90,7 @@ class StrokeTypeModel:
 
 # the stroke subtype model produces a lot more than expected cardioembolic strokes
 # this model will need to be adjusted when it is needed
-class StrokeSubtypeCEModel(AlcoholCategoryInputMixin, RelativeRiskFactorModel):
+class StrokeSubtypeCEModel(RelativeRiskFactorModel):
     def __init__(self):
 
         # cardioembolic
@@ -116,10 +128,10 @@ class StrokeSubtypeCEModel(AlcoholCategoryInputMixin, RelativeRiskFactorModel):
         }
 
         self._regressionModel = RegressionModel(**self._model)
-        super().__init__(self._regressionModel)
+        super().__init__(self._regressionModel, _INPUTS)
 
 
-class StrokeSubtypeLVModel(AlcoholCategoryInputMixin, RelativeRiskFactorModel):
+class StrokeSubtypeLVModel(RelativeRiskFactorModel):
     def __init__(self):
 
         # LA_atherosclerosis
@@ -157,10 +169,10 @@ class StrokeSubtypeLVModel(AlcoholCategoryInputMixin, RelativeRiskFactorModel):
         }
 
         self._regressionModel = RegressionModel(**self._model)
-        super().__init__(self._regressionModel)
+        super().__init__(self._regressionModel, _INPUTS)
 
 
-class StrokeSubtypeSVModel(AlcoholCategoryInputMixin, RelativeRiskFactorModel):
+class StrokeSubtypeSVModel(RelativeRiskFactorModel):
     def __init__(self):
 
         # SV_occlusion
@@ -198,7 +210,7 @@ class StrokeSubtypeSVModel(AlcoholCategoryInputMixin, RelativeRiskFactorModel):
         }
 
         self._regressionModel = RegressionModel(**self._model)
-        super().__init__(self._regressionModel)
+        super().__init__(self._regressionModel, _INPUTS)
 
 
 class StrokeSubtypeModelRepository:

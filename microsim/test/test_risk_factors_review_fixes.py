@@ -12,7 +12,8 @@ import pandas as pd
 
 from microsim.common.data_loader import load_regression_model
 from microsim.regression_models.linear_risk_factor_model import LinearRiskFactorModel
-from microsim.regression_models.regression_model import RegressionModel
+from microsim.regression_models.model_inputs import race
+from microsim.risk_factors.cohort_inputs import COHORT_INPUTS
 from microsim.risk_factors.alcohol_category import AlcoholCategory
 from microsim.risk_factors.alcohol_model import AlcoholPrevalenceModel
 from microsim.risk_factors.cohort_risk_model_repository import (
@@ -44,22 +45,19 @@ class _Strategy:
 
 class TestAsianRaceHandling(unittest.TestCase):
     def test_asian_equals_white_for_indicator_coefficients(self):
-        model = LinearRiskFactorModel(load_regression_model("hdlCohortModel"))
+        model = LinearRiskFactorModel(load_regression_model("hdlCohortModel"), COHORT_INPUTS)
         white = _build_person(raceEthnicity=RaceEthnicity.NON_HISPANIC_WHITE)
         asian = _build_person(raceEthnicity=RaceEthnicity.ASIAN)
         black = _build_person(raceEthnicity=RaceEthnicity.NON_HISPANIC_BLACK)
         self.assertEqual(model.estimate_next_risk(white), model.estimate_next_risk(asian))
         self.assertNotEqual(model.estimate_next_risk(white), model.estimate_next_risk(black))
 
-    def test_asian_equals_white_for_raw_race_coefficient(self):
-        model = LinearRiskFactorModel(
-            RegressionModel({"Intercept": 0, "raceEthnicity": 1.0}, {}, 0, 0)
-        )
+    def test_race_input_maps_asian_to_white(self):
         asian = _build_person(raceEthnicity=RaceEthnicity.ASIAN)
-        self.assertEqual(RaceEthnicity.NON_HISPANIC_WHITE.value, model.estimate_next_risk(asian))
+        self.assertEqual(RaceEthnicity.NON_HISPANIC_WHITE, race(asian))
 
     def test_person_race_is_not_modified(self):
-        model = LinearRiskFactorModel(load_regression_model("hdlCohortModel"))
+        model = LinearRiskFactorModel(load_regression_model("hdlCohortModel"), COHORT_INPUTS)
         asian = _build_person(raceEthnicity=RaceEthnicity.ASIAN)
         model.estimate_next_risk(asian)
         self.assertEqual(RaceEthnicity.ASIAN, asian._raceEthnicity)

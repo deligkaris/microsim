@@ -3,8 +3,8 @@ import numpy as np
 
 
 class CoxRiskFactorModel(LinearRiskFactorModel):
-    def __init__(self, regression_model, log_transform=False):
-        super(CoxRiskFactorModel, self).__init__(regression_model, log_transform)
+    def __init__(self, regression_model, inputs, log_transform=False):
+        super(CoxRiskFactorModel, self).__init__(regression_model, inputs, log_transform)
         self.one_year_linear_cumulative_hazard = (
             regression_model._one_year_linear_cumulative_hazard
         )
