@@ -5,6 +5,7 @@ covered separately in test_attr_around_outcomes.py.
 Persons are constructed directly (not via PersonFactory) so each test controls
 the exact state; simulation-engine tests use small mock repositories/strategies."""
 
+import copy
 import unittest
 import numpy as np
 
@@ -1417,6 +1418,12 @@ class TestDunderMethods(unittest.TestCase):
         self.assertEqual(person, personCopy)
         personCopy._sbp[0] = 130
         self.assertEqual(120, person._sbp[0])  # copy is independent
+
+    def test_copy_module_deepcopy_works(self):
+        person = _build_person()
+        personCopy = copy.deepcopy(person)
+        self.assertIsNot(person, personCopy)
+        self.assertEqual(person, personCopy)
 
     def test_deepcopy_after_advance_raises(self):
         person = _build_person()

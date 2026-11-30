@@ -1304,7 +1304,7 @@ class Person:
                 return False
         return self._outcomes == other._outcomes
 
-    def __deepcopy__(self):
+    def __deepcopy__(self, memo=None):
         if self._waveCompleted > -1:
             raise RuntimeError(
                 "Person __deepcopy__ can only be used at baseline, before any advance."
