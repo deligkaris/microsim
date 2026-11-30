@@ -8,8 +8,10 @@ from microsim.risk_factors.alcohol_category import AlcoholCategory
 class AlcoholCategoryInputMixin:
     # the source fits coded alcohol as a category (alcperwk_sim); persons store drinks/week
     def get_model_argument_for_coeff_name(self, coeff_name, person):
-        if coeff_name == "alcoholPerWeek":
-            return int(AlcoholCategory.get_category_for_consumption(person._alcoholPerWeek[-1]))
+        if coeff_name == "alcoholDrinksPerWeek":
+            return int(
+                AlcoholCategory.get_category_for_consumption(person._alcoholDrinksPerWeek[-1])
+            )
         return super().get_model_argument_for_coeff_name(coeff_name, person)
 
 
@@ -36,7 +38,7 @@ class StrokeNihssModel(AlcoholCategoryInputMixin, LinearRiskFactorModel):
                 "hdl": -0.2642685,  # cholhdl_sim
                 "totChol": 0.2577162,  # choltot_sim
                 "bmi": -0.0197889,  # bmi_sim
-                "alcoholPerWeek": -0.26697522,  # alcperwk_sim * 0.6
+                "alcoholDrinksPerWeek": -0.26697522,  # alcperwk_sim * 0.6
                 "ldl": -0.2564912,  # cholldl_sim
                 "trig": -0.0556979,  # trig_sim
                 "a1c": 0.2374925,  # glucose_sim * 28.7
@@ -101,7 +103,7 @@ class StrokeSubtypeCEModel(AlcoholCategoryInputMixin, RelativeRiskFactorModel):
                 "hdl": 0.0076896,  # cholhdl_sim
                 "totChol": -0.0033463,  # choltot_sim
                 "bmi": 0.0421033,  # bmi_sim
-                "alcoholPerWeek": -0.00259902,  # alcperwk_sim * 0.6
+                "alcoholDrinksPerWeek": -0.00259902,  # alcperwk_sim * 0.6
                 "ldl": -0.0031348,  # cholldl_sim
                 "trig": -0.0000179,  # trig_sim
                 "a1c": -0.11501525,  # glucose_sim * 28.7
@@ -142,7 +144,7 @@ class StrokeSubtypeLVModel(AlcoholCategoryInputMixin, RelativeRiskFactorModel):
                 "hdl": -0.0253099,  # cholhdl_sim
                 "totChol": 0.01298,  # choltot_sim
                 "bmi": -0.0042248,  # bmi_sim
-                "alcoholPerWeek": 0.03367986,  # alcperwk_sim * 0.6
+                "alcoholDrinksPerWeek": 0.03367986,  # alcperwk_sim * 0.6
                 "ldl": -0.009429,  # cholldl_sim
                 "trig": -0.0005325,  # trig_sim
                 "a1c": -0.04051866,  # glucose_sim * 28.7
@@ -183,7 +185,7 @@ class StrokeSubtypeSVModel(AlcoholCategoryInputMixin, RelativeRiskFactorModel):
                 "hdl": -0.032421,  # cholhdl_sim
                 "totChol": 0.0257892,  # choltot_sim
                 "bmi": -0.0029924,  # bmi_sim
-                "alcoholPerWeek": 0.0877935,  # alcperwk_sim * 0.6
+                "alcoholDrinksPerWeek": 0.0877935,  # alcperwk_sim * 0.6
                 "ldl": -0.0302675,  # cholldl_sim
                 "trig": -0.0058004,  # trig_sim
                 "a1c": -0.00062566,  # glucose_sim * 28.7

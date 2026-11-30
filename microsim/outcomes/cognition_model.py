@@ -144,7 +144,7 @@ class GCPModel:
             gender=person._gender,
             baseAge=person._age[0],
             education=person._education,
-            alcohol=AlcoholCategory.get_category_for_consumption(person._alcoholPerWeek[-1]),
+            alcohol=AlcoholCategory.get_category_for_consumption(person._alcoholDrinksPerWeek[-1]),
             smokingStatus=person._smokingStatus,
             bmi=person._bmi[-1],
             waist=person._waist[-1],
@@ -326,7 +326,7 @@ class GCPStrokeModel:
             # diabetes=person.has_diabetestx(),
             physicalActivity=person._anyPhysicalActivity[-1],
             alcoholPerWeek=AlcoholCategory.get_category_for_consumption(
-                person._alcoholPerWeek[-1]
+                person._alcoholDrinksPerWeek[-1]
             ),
             meanBmiPrestroke=np.mean(np.array(person._bmi[: waveAtLastStroke + 1])),
             meanSBP=np.array(person._sbp[waveAtLastStroke + 1 :]).mean(),

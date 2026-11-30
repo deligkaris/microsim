@@ -16,7 +16,7 @@ class DynamicRiskFactorsType(Enum):
     ANY_PHYSICAL_ACTIVITY = "anyPhysicalActivity"  # boolean
     AFIB = "afib"  # boolean
     WAIST = "waist"  # int, waist circumference in cm
-    ALCOHOL_PER_WEEK = "alcoholPerWeek"  # float, drinks per week
+    ALCOHOL_PER_WEEK = "alcoholDrinksPerWeek"  # float, drinks per week
     CREATININE = "creatinine"  # float
     PVD = "pvd"  # boolean
 
@@ -51,5 +51,5 @@ class ContinuousRiskFactorsType(Enum):
     TOT_CHOL = "totChol"  # int
     BMI = "bmi"  # float
     WAIST = "waist"  # int, waist circumference in cm
-    ALCOHOL_PER_WEEK = "alcoholPerWeek"  # float, drinks per week
+    ALCOHOL_PER_WEEK = "alcoholDrinksPerWeek"  # float, drinks per week
     CREATININE = "creatinine"  # float

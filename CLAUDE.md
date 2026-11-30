@@ -177,7 +177,7 @@ See `microsim/treatment_strategies/claude.md` for detailed guidance on creating 
 
 **Risk Factors** (`risk_factors/risk_factor.py`):
 - Static: `gender`, `raceEthnicity`, `education`, `smokingStatus`, `modality`
-- Dynamic: `age`, `sbp`, `dbp`, `a1c`, `hdl`, `ldl`, `trig`, `totChol`, `bmi`, `physicalActivity`, `afib`, `waist`, `alcoholPerWeek`, `creatinine`, `pvd`
+- Dynamic: `age`, `sbp`, `dbp`, `a1c`, `hdl`, `ldl`, `trig`, `totChol`, `bmi`, `physicalActivity`, `afib`, `waist`, `alcoholDrinksPerWeek`, `creatinine`, `pvd`
 - Categories: Categorical vs Continuous
 - **See `microsim/risk_factors/claude.md` for detailed risk factor documentation**
 

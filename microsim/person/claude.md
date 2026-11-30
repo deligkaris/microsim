@@ -110,7 +110,7 @@ person.advance(5, dynamicRiskFactorRepository, defaultTreatmentRepository, outco
   3. Applies `InitializationModelRepository` to set `_pvd`, `_afib` (as single-element lists), and `_modality` (scalar) — these cannot be initialized from the raw NHANES row directly.
   4. If `outcomePrevalenceModelRepository` is provided, calls `person.seed_prevalent_outcomes(...)` to seed priorToSim outcomes via logistic prevalence models.
 
-- **`get_kaiser_person(x, initializationModelRepository=None)`** — Builds a Person from a Kaiser data row. Uses `InitializationModelRepository` (pass a shared instance when constructing many persons; one is built per call when omitted) to fill in `_waist`, `_alcoholPerWeek`, and `_education` (missing from the Kaiser raw data). Then adds WMH, epilepsy, and cognition outcomes via module-level shared model instances.
+- **`get_kaiser_person(x, initializationModelRepository=None)`** — Builds a Person from a Kaiser data row. Uses `InitializationModelRepository` (pass a shared instance when constructing many persons; one is built per call when omitted) to fill in `_waist`, `_alcoholDrinksPerWeek`, and `_education` (missing from the Kaiser raw data). Then adds WMH, epilepsy, and cognition outcomes via module-level shared model instances.
 
 ### Column Name Mapping
 

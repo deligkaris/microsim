@@ -420,7 +420,7 @@ internally; callers rarely need to instantiate it directly.
    hold ~2 people per year) that moves the row to its own year's level; rows without a
    `year` column (the state projections) keep the pooled levels.
 
-   `alcoholPerWeek` (drinks/week, continuous) is age-gated: every NHANES row under 18 has 0 drinks,
+   `alcoholDrinksPerWeek` (drinks/week, continuous) is age-gated: every NHANES row under 18 has 0 drinks,
    so keys below `ALCOHOL_MIN_KEY_AGE` (18) fit their Gaussian without the alcohol dimension and
    everyone drawn from them gets exactly 0; keys at 18 and above include it (fits verified
    non-singular after education pooling). `continuous_variables_for_key_age` is the single source
@@ -429,7 +429,7 @@ internally; callers rarely need to instantiate it directly.
 
 8. **Kaiser population attribute set differs from NHANES.** Kaiser includes `afib` and
    `pvd` as categorical variables that NHANES does not; Kaiser omits `education` and
-   `alcoholPerWeek`. Code that iterates over the variables of a population must use the set
+   `alcoholDrinksPerWeek`. Code that iterates over the variables of a population must use the set
    matching its type, via `variable_types(varType, popType)`, which reads
    `nhanes_variable_types` or `kaiser_variable_types`. Note that the parallel *attribute*
    dict exists for NHANES only: `get_pop_attributes` returns `nhanes_pop_attributes` for

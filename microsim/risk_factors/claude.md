@@ -34,7 +34,7 @@ Dynamic risk factors evolve over time according to statistical models and are up
 - **Metabolic**: `a1c` (glycated hemoglobin), `bmi` (body mass index)
 - **Lipids**: `hdl`, `ldl`, `trig` (triglycerides), `totChol` (total cholesterol)
 - **Cardiovascular**: `afib` (atrial fibrillation, see `afib_model.py`), `pvd` (peripheral vascular disease, see `pvd_model.py`)
-- **Behavioral**: `anyPhysicalActivity`, `alcoholPerWeek` (see `alcohol_model.py`, `alcohol_category.py`)
+- **Behavioral**: `anyPhysicalActivity`, `alcoholDrinksPerWeek` (see `alcohol_model.py`, `alcohol_category.py`)
 - **Anthropometric**: `waist` (waist circumference, see `waist_model.py`)
 - **Renal**: `creatinine`
 

@@ -42,7 +42,7 @@ class TestRiskModelRepository(RiskModelRepository):
             "statin",
             "antiHypertensiveCount",
             "afib",
-            "alcoholPerWeek",
+            "alcoholDrinksPerWeek",
             "creatinine",
         ]:
             if nullModels:

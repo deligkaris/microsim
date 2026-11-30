@@ -43,7 +43,7 @@ class PersonFactory:
         DynamicRiskFactorsType.AGE.value: "age",
         DynamicRiskFactorsType.ANY_PHYSICAL_ACTIVITY.value: "anyPhysicalActivity",
         DynamicRiskFactorsType.CREATININE.value: "serumCreatinine",
-        DynamicRiskFactorsType.ALCOHOL_PER_WEEK.value: "alcoholPerWeek",
+        DynamicRiskFactorsType.ALCOHOL_PER_WEEK.value: "alcoholPerWeek",  # NHANES column name
         DefaultTreatmentsType.ANTI_HYPERTENSIVE_COUNT.value: "antiHypertensive",
     }
 
@@ -319,7 +319,7 @@ class PersonFactory:
             else InitializationModelRepository()
         )
         person._waist = [imr[DynamicRiskFactorsType.WAIST.value].estimate_next_risk(person)]
-        person._alcoholPerWeek = [
+        person._alcoholDrinksPerWeek = [
             imr[DynamicRiskFactorsType.ALCOHOL_PER_WEEK.value].estimate_next_risk(person)
         ]
         person._education = imr[StaticRiskFactorsType.EDUCATION.value].estimate_next_risk(person)

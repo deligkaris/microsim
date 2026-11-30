@@ -210,8 +210,8 @@ class TestGetKaiserPerson(unittest.TestCase):
     def test_fills_missing_risk_factors(self):
         self.assertEqual(len(self._person._waist), 1)
         self.assertIsNotNone(self._person._waist[0])
-        self.assertEqual(len(self._person._alcoholPerWeek), 1)
-        self.assertIsNotNone(self._person._alcoholPerWeek[0])
+        self.assertEqual(len(self._person._alcoholDrinksPerWeek), 1)
+        self.assertIsNotNone(self._person._alcoholDrinksPerWeek[0])
         self.assertIsInstance(self._person._education, Education)
 
     def test_seeds_outcomes(self):

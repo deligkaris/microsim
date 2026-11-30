@@ -27,7 +27,7 @@ class CohortDynamicRiskFactorModelRepository(RiskModelRepository):
         self._repository[DynamicRiskFactorsType.PVD.value] = PVDIncidenceModel()
         self._repository[DynamicRiskFactorsType.AGE.value] = AgeModel()
         self._repository[DynamicRiskFactorsType.ALCOHOL_PER_WEEK.value] = AlcoholModel(
-            load_regression_model("alcoholPerWeekCohortModel")
+            load_regression_model("alcoholDrinksPerWeekCohortModel")
         )
 
         self._initialize_linear_risk_model(DynamicRiskFactorsType.HDL.value, "hdlCohortModel")
