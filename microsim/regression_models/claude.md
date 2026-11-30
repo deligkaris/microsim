@@ -165,6 +165,8 @@ spec term means exactly what its table entry says, and a coefficient with no ent
 | `attr(name)` | a scalar attribute or property as is, `person._<name>` (e.g. `gender`, `black`) |
 | `last(name)` | latest value of a history attribute, `person._<name>[-1]` |
 | `log_last(name)` | `log(person._<name>[-1])` |
+| `mean(name)` | mean of a history attribute over all waves so far (the notebook's `pastMean`) |
+| `mean_log(name)` | mean of the logs of a history attribute |
 | `indicator(name, value)` | `1` if a static attribute equals `value`, else `0` (the spec's `name[T.value]` term) |
 | `race(person)` | race as the specs see it: Asian maps to white (NHANES has no Asian category) |
 | `race_indicator(value)` | `1` if `race(person) == value`, else `0` (the spec's `raceEthnicity[T.value]` term) |

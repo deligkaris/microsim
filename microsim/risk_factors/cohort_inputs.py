@@ -1,6 +1,14 @@
 """Inputs of the cohort risk factor and treatment specs (data/*CohortModelSpec.json)."""
 
-from microsim.regression_models.model_inputs import attr, indicator, last, log_last, race_indicator
+from microsim.regression_models.model_inputs import (
+    attr,
+    indicator,
+    last,
+    log_last,
+    mean,
+    mean_log,
+    race_indicator,
+)
 
 # every cohort spec has a lag<X> and a meanLag<X> term for each of these
 _HISTORIES = [
@@ -29,11 +37,11 @@ COHORT_INPUTS = {
     "smokingStatus[T.2]": indicator("smokingStatus", 2),
     "logLagSbp": log_last("sbp"),
     "logLagDbp": log_last("dbp"),
-    # mean terms get the latest value, not the history mean (known bug, kept until its own fix)
-    "meanLogLagSbp": log_last("sbp"),
-    "meanLogLagDbp": log_last("dbp"),
+    # the notebook's meanLag terms average all earlier visits (pastMean), so: the history mean
+    "meanLogLagSbp": mean_log("sbp"),
+    "meanLogLagDbp": mean_log("dbp"),
 }
 for _rf in _HISTORIES:
     _name = _rf[0].upper() + _rf[1:]
     COHORT_INPUTS["lag" + _name] = last(_rf)
-    COHORT_INPUTS["meanLag" + _name] = last(_rf)
+    COHORT_INPUTS["meanLag" + _name] = mean(_rf)

@@ -39,6 +39,16 @@ class _LogLast(_Attr):
         return np.log(getattr(person, self._attr)[-1])
 
 
+class _Mean(_Attr):
+    def __call__(self, person):
+        return np.mean(getattr(person, self._attr))
+
+
+class _MeanLog(_Attr):
+    def __call__(self, person):
+        return np.mean(np.log(getattr(person, self._attr)))
+
+
 class _Indicator(_Attr):
     def __init__(self, name, value):
         super().__init__(name)
@@ -80,6 +90,16 @@ def last(name):
 def log_last(name):
     """Log of the latest value, e.g. log_last("sbp") is log(person._sbp[-1])."""
     return _LogLast(name)
+
+
+def mean(name):
+    """Mean of a history attribute over all waves so far, e.g. mean("hdl")."""
+    return _Mean(name)
+
+
+def mean_log(name):
+    """Mean of the logs of a history attribute over all waves so far."""
+    return _MeanLog(name)
 
 
 def indicator(name, value):
