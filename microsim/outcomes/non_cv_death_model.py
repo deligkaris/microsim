@@ -14,9 +14,8 @@ def _square_age(person):
 
 _INPUTS = {
     **{rf: last(rf) for rf in ["a1c", "age", "bmi", "hdl", "ldl", "totChol", "trig"]},
-    # NHANES meanSBP/meanDBP average one exam's readings, so they are the current value
-    "meanSbp": last("sbp"),
-    "meanDbp": last("dbp"),
+    "sbp": last("sbp"),
+    "dbp": last("dbp"),
     "squareAge": _square_age,
     "gender": attr("gender"),
     "mi": attr("mi"),
