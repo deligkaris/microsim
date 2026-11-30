@@ -27,8 +27,15 @@ _HISTORIES = [
     "statin",
 ]
 
+
+def _after_55_age(person):
+    # the DBP model's age knot, (age - 55).clip(lower=0) in the notebook
+    return max(person._age[-1] - 55, 0)
+
+
 COHORT_INPUTS = {
     "age": last("age"),
+    "after55Age": _after_55_age,
     "gender": attr("gender"),
     "raceEthnicity[T.3]": race_indicator(3),
     "raceEthnicity[T.4]": race_indicator(4),
