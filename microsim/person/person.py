@@ -159,20 +159,47 @@ class Person:
             if self.is_alive:
                 # choice of words: advance=append, update=modify last quantity in place
                 if self._waveCompleted > -1:
-                    self.advance_risk_factors(dynamicRiskFactorRepository)
-                    self.advance_treatments(defaultTreatmentRepository)
+                    self.advance_risk_factors_and_treatments(
+                        dynamicRiskFactorRepository, defaultTreatmentRepository
+                    )
                 self.advance_treatment_strategies_and_update_risk_factors(treatmentStrategies)
                 self.advance_outcomes(outcomeModelRepository)
                 # finished one more complete advance
                 self._waveCompleted += 1
 
+    # Timing matches how the cohort models were fit: age is the age at the predicted visit, every
+    # other input is from the previous visit. So age advances first, then all other risk factors
+    # and treatments are predicted from last year's values and saved together.
+    def advance_risk_factors_and_treatments(self, rfdRepository, defaultTreatmentRepository):
+        """Makes predictions for the risk factors and default treatments 1 year to the future."""
+        self._advance_age(rfdRepository)
+        nextValues = {
+            **self._get_next_risk_factors(rfdRepository),
+            **self._get_next_treatments(defaultTreatmentRepository),
+        }
+        self._append_next_values(nextValues)
+
     def advance_risk_factors(self, rfdRepository):
-        """Makes predictions for the risk factors 1 year to the future."""
-        for rf in self._dynamicRiskFactors:
-            nextRiskFactor = self.get_next_risk_factor(
-                rf, rfdRepository
-            )  # bounds applied by the repository's BoundedRiskFactorModel
-            setattr(self, "_" + rf, getattr(self, "_" + rf) + [nextRiskFactor])
+        """Makes predictions for the risk factors 1 year to the future (treatments unchanged)."""
+        self._advance_age(rfdRepository)
+        self._append_next_values(self._get_next_risk_factors(rfdRepository))
+
+    def _advance_age(self, rfdRepository):
+        age = DynamicRiskFactorsType.AGE.value
+        if age in self._dynamicRiskFactors:
+            self._append_next_values({age: self.get_next_risk_factor(age, rfdRepository)})
+
+    def _get_next_risk_factors(self, rfdRepository):
+        # bounds applied by the repository's BoundedRiskFactorModel
+        return {
+            rf: self.get_next_risk_factor(rf, rfdRepository)
+            for rf in self._dynamicRiskFactors
+            if rf != DynamicRiskFactorsType.AGE.value
+        }
+
+    def _append_next_values(self, nextValues):
+        for name, value in nextValues.items():
+            setattr(self, "_" + name, getattr(self, "_" + name) + [value])
 
     def get_next_risk_factor(self, riskFactor, risk_model_repository):
         model = risk_model_repository.get_model(riskFactor)
@@ -189,15 +216,21 @@ class Person:
     # also, notice that dynamic risk factors and treatments are lists that get their next
     # quantity in the same way
     def advance_treatments(self, defaultTreatmentRepository):
-        """Makes predictions for the default treatments 1 year to the future. Nobody under
-        DEFAULT_TREATMENT_MIN_AGE is treated, the cohort models would otherwise treat them."""
-        for treatment in self._defaultTreatments:
-            nextTreatment = (
+        """Makes predictions for the default treatments 1 year to the future (risk factors
+        unchanged)."""
+        self._append_next_values(self._get_next_treatments(defaultTreatmentRepository))
+
+    def _get_next_treatments(self, defaultTreatmentRepository):
+        # nobody under DEFAULT_TREATMENT_MIN_AGE is treated, the cohort models would otherwise
+        # treat them
+        return {
+            treatment: (
                 UNTREATED[treatment]
                 if self._current_age < DEFAULT_TREATMENT_MIN_AGE
                 else self.get_next_treatment(treatment, defaultTreatmentRepository)
             )
-            setattr(self, "_" + treatment, getattr(self, "_" + treatment) + [nextTreatment])
+            for treatment in self._defaultTreatments
+        }
 
     def get_next_treatment(self, treatment, treatmentRepository):
         model = treatmentRepository.get_model(treatment)

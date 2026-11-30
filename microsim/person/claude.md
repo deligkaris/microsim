@@ -50,7 +50,7 @@ A "wave" represents one annual time-step forward. The semantics are explained in
 - `_waveCompleted` is initialized to `-1` before the first `advance()` call.
 - After the first complete advance, `_waveCompleted` becomes `0`; after the second, `1`; and so on.
 - List-valued attributes (`_dynamicRiskFactors`, `_defaultTreatments`) use **subscript indices** that match wave numbers: subscript `[0]` is the baseline (pre-simulation) value, subscript `[1]` is the value after wave 1, etc.
-- The first call to `advance()` skips `advance_risk_factors` and `advance_treatments` because `_waveCompleted == -1`; it proceeds directly to `advance_treatment_strategies_and_update_risk_factors` then `advance_outcomes`. This is the initialization convention for NHANES-sourced persons.
+- The first call to `advance()` skips `advance_risk_factors_and_treatments` because `_waveCompleted == -1`; it proceeds directly to `advance_treatment_strategies_and_update_risk_factors` then `advance_outcomes`. This is the initialization convention for NHANES-sourced persons.
 - Outcome timing: if a person has an event during wave 1, `_outcomes[outcomeType]` contains `(age_at_subscript_1, outcome)`. The age stored with the outcome is `self._current_age` at the moment `add_outcome` is called (i.e. the age at subscript `[-1]`).
 
 ### priorToSim Outcomes and age=None
@@ -78,7 +78,7 @@ person.advance(
 
 Each call loops `years` times. Within each iteration (while the person is alive):
 
-1. If `_waveCompleted > -1`: advance dynamic risk factors, then default treatments (under 20 stay untreated, see `default_treatments/claude.md`).
+1. If `_waveCompleted > -1`: advance age first, then predict every other dynamic risk factor and both default treatments from last year's values and save them together (`advance_risk_factors_and_treatments`; under 20 stay untreated, see `default_treatments/claude.md`). This matches the cohort models' fit: age at the predicted visit, all other inputs from the previous visit.
 2. Advance treatment strategies and update risk factors in place.
 3. Advance outcomes.
 4. Increment `_waveCompleted`.

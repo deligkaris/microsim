@@ -302,6 +302,26 @@ class TestAdvanceRiskFactorsAndTreatments(unittest.TestCase):
         self.assertEqual(18, person._age[-1])
         self.assertEqual(297.0, person._sbp[-1])
 
+    def test_risk_factors_see_last_years_values(self):
+        person = _build_person()
+        person.advance_risk_factors(_ModelRepository({"sbp": 130, "dbp": lambda p: p._sbp[-1]}))
+        self.assertEqual([120, 130], person._sbp)
+        self.assertEqual(120, person._dbp[-1])  # last year's sbp, not this year's
+
+    def test_risk_factors_see_next_years_age(self):
+        person = _build_person(age=60)
+        person.advance_risk_factors(
+            _ModelRepository({"age": lambda p: p._age[-1] + 1, "sbp": lambda p: 2 * p._age[-1]})
+        )
+        self.assertEqual(122, person._sbp[-1])
+
+    def test_treatments_see_last_years_risk_factors(self):
+        person = _build_person()
+        repository = _ModelRepository({"sbp": 130, "statin": lambda p: p._sbp[-1] > 125})
+        person.advance_risk_factors_and_treatments(repository, repository)
+        self.assertEqual(130, person._sbp[-1])
+        self.assertFalse(person._statin[-1])
+
     def test_get_next_risk_factor(self):
         person = _build_person()
         self.assertEqual(130, person.get_next_risk_factor("sbp", _ModelRepository({"sbp": 130})))

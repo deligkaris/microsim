@@ -46,7 +46,7 @@ Default treatments are categorized similarly to risk factors:
 ### Nobody under 20 is on a default treatment
 NHANES rows under 20 carry imputed statin/antihypertensive use (2.8% even at age 0; 18-19 at 1.9%
 statin / 4.3% antihypertensive, above MEPS and NCHS averages for all of 18-39). `get_nhanesDf` sets
-them to `UNTREATED` before caching, and `advance_treatments` appends `UNTREATED` without a model call
+them to `UNTREATED` before caching, and the yearly treatment update appends `UNTREATED` without a model call
 for anyone under `DEFAULT_TREATMENT_MIN_AGE`. 20 is a state age-group boundary, so state groups 1-4
 come out untreated. Treatment strategies are not gated.
 
@@ -109,25 +109,26 @@ self._defaultTreatments = list(defaultTreatmentsDict.keys())
 
 During `person.advance()` (person/person.py:102-129), default treatments are processed in this order:
 
-1. **Dynamic risk factors updated** (`advance_risk_factors()`)
-2. **Default treatments updated** (`advance_treatments()`) ← Default treatments applied here
+1. **Risk factors and default treatments updated together** (`advance_risk_factors_and_treatments()`) ← Default treatments applied here
+   - Age advances first; every other risk factor and both treatments are then predicted from last year's values and saved together, matching how the cohort models were fit (age at the predicted visit, all other inputs from the previous visit)
 3. **Treatment strategies applied** (`advance_treatment_strategies_and_update_risk_factors()`)
    - Treatment strategies can **override** default treatments
 4. **Outcomes evaluated** (`advance_outcomes()`)
 
 ### Treatment Update Process
 
-From person/person.py:147-154:
+From `person/person.py`:
 
 ```python
-def advance_treatments(self, defaultTreatmentRepository):
-    for treatment in self._defaultTreatments:
-        nextTreatment = (
+def _get_next_treatments(self, defaultTreatmentRepository):
+    return {
+        treatment: (
             UNTREATED[treatment]
             if self._current_age < DEFAULT_TREATMENT_MIN_AGE
             else self.get_next_treatment(treatment, defaultTreatmentRepository)
         )
-        setattr(self, "_" + treatment, getattr(self, "_" + treatment) + [nextTreatment])
+        for treatment in self._defaultTreatments
+    }
 
 
 def get_next_treatment(self, treatment, treatmentRepository):
