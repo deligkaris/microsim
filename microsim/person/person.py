@@ -173,6 +173,7 @@ class Person:
     def advance_risk_factors_and_treatments(self, rfdRepository, defaultTreatmentRepository):
         """Makes predictions for the risk factors and default treatments 1 year to the future."""
         self._advance_age(rfdRepository)
+        # all computed before any is saved, so no model sees another's value for the new year
         nextValues = {
             **self._get_next_risk_factors(rfdRepository),
             **self._get_next_treatments(defaultTreatmentRepository),

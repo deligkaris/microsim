@@ -622,17 +622,6 @@ class Population:
             )
         return prevalence
 
-    def get_event_rate_in_simulation(self, eventType, duration):
-        events = [
-            person.has_outcome_during_simulation_prior_to_wave(eventType, duration)
-            for i, person in self._people.items()
-        ]
-        totalTime = [
-            person.years_in_simulation() if person.years_in_simulation() < duration else duration
-            for i, person in self._people.items()
-        ]
-        return np.array(events).sum() / np.array(totalTime).sum()
-
     def get_outcome_survival_info(
         self,
         outcomesTypeList=[OutcomeType.STROKE],
@@ -1261,6 +1250,8 @@ class Population:
         (over alive people, for treatment strategies that have meds added), plus the overall
         "anyMedsAdded" distribution. Returns {variableName: {value: proportion}} in sorted-value
         order, with "anyMedsAdded" last.
+        Every alive person must be in a treatment strategy (as in a trial arm): a person in none
+        has no answer to "any meds added?" and the function stops with a TypeError.
         Continuous treatment-strategy variables are not handled yet — add them here when a
         ContinuousTreatmentStrategiesType variable exists."""
         treatmentStrategies = self.get_population_set_of_treatment_strategies_with_meds_added()
