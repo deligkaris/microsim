@@ -84,6 +84,8 @@ def _mean_further_drugs(person):
     return np.mean(np.clip(np.asarray(person._antiHypertensiveCount) - 1, 0, None))
 
 
+# One table for all cohort models: each coefficient name in the spec files maps to a small
+# function of a person. Each year a model sums coefficient x function(person) over its own terms
 COHORT_INPUTS = {
     "age": last("age"),
     "gender": attr("gender"),
@@ -100,11 +102,14 @@ COHORT_INPUTS = {
     # keeps them there: 18 y share at 6.5+ is 16.6% vs 13.7% in NHANES 2017 (14.5% without),
     # mostly at ages 56-75
     "diabetes": attr("diabetes"),
-    # BP medication, two specs: on any medication; for treated people, the drugs beyond the first
+    # BP medication, two models (on any; for treated people, drugs beyond the first): last year
+    # and history for each
     "lagAnyAntiHypertensive": attr("any_antiHypertensive"),
     "meanLagAnyAntiHypertensive": _treated_share,
     "lagAntiHypertensiveExtra": _further_drugs,
     "meanLagAntiHypertensiveExtra": _mean_further_drugs,
+    # alcohol, two models (regular drinker yes/no; for drinkers, the amount): last year and
+    # history for each, plus newDrinker (first-time drinkers start lower)
     "lagAnyAlcohol": _regular_drinker,
     "meanLagAnyAlcohol": _regular_drinker_share,
     "logLagAlcoholAmount": _log_last_drinking_amount,
