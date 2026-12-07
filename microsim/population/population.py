@@ -218,7 +218,13 @@ class Population:
 
     @staticmethod
     def get_people_blocks_categorical(people, blockFactor):
-        categories = set(list(map(lambda x: getattr(x, "_" + blockFactor), people)))
+        values = list(map(lambda x: getattr(x, "_" + blockFactor), people))
+        # afib, pvd, anyPhysicalActivity hold one value per year; trial analyses refuse them too
+        if any(isinstance(value, list) for value in values):
+            raise RuntimeError(
+                f"Block factor {blockFactor} changes over time; use a static categorical factor."
+            )
+        categories = set(values)
         blocks = dict()
         for cat in categories:
             blocks[cat] = pd.Series(

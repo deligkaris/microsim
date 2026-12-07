@@ -220,12 +220,11 @@ class TestBlocks(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             Population.get_people_blocks(self.people, "notARiskFactor")
 
-    # BUG, reported, not fixed: afib, pvd and anyPhysicalActivity are listed as categorical block
-    # factors but are stored as one value per year (a list), which cannot be a category: TypeError
-    @unittest.expectedFailure
-    def test_blocks_by_a_yes_no_risk_factor_that_changes_over_time(self):
-        blocks = Population.get_people_blocks(self.people, "afib")
-        self.assertEqual(6, sum(len(block) for block in blocks.values()))
+    def test_a_yes_no_risk_factor_that_changes_over_time_is_refused(self):
+        # afib, pvd and anyPhysicalActivity hold one value per year, so they cannot define blocks
+        for blockFactor in ("afib", "pvd", "anyPhysicalActivity"):
+            with self.assertRaisesRegex(RuntimeError, "changes over time"):
+                Population.get_people_blocks(self.people, blockFactor)
 
 
 class TestQuintiles(unittest.TestCase):

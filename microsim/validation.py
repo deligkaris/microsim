@@ -9,6 +9,7 @@ from microsim.risk_factors.gender import NHANESGender
 from microsim.risk_factors.race_ethnicity import RaceEthnicity
 from microsim.risk_factors.smoking_status import SmokingStatus
 from microsim.default_treatments.default_treatments import DefaultTreatmentsType
+from microsim.risk_factors.cohort_inputs import REGULAR_DRINKER
 from microsim.trials.trial_description import NhanesTrialDescription
 from microsim.trials.trial import Trial
 from microsim.trials.trial_outcome_assessor_factory import TrialOutcomeAssessorFactory
@@ -175,6 +176,9 @@ class Validation:
     # ... or when simulated SD / NHANES SD is outside this range (continuous variables)
     overTimeSpreadRange = (0.85, 1.15)
     _ANY_BP_MEDICATION = "anyAntiHypertensive"
+    # 1+ drinks a week: the cohorts the alcohol model is fit on record few amounts under 1, NHANES
+    # many, so this share is the comparable quantity
+    _REGULAR_DRINKER = "regularDrinker"
     # variable: (label, decimals)
     _OVER_TIME_CONTINUOUS = {
         DynamicRiskFactorsType.SBP.value: ("SBP", 1),
@@ -188,11 +192,13 @@ class Validation:
         DynamicRiskFactorsType.WAIST.value: ("waist", 1),
         DynamicRiskFactorsType.CREATININE.value: ("creatinine", 2),
         DefaultTreatmentsType.ANTI_HYPERTENSIVE_COUNT.value: ("BP medications (number)", 2),
+        DynamicRiskFactorsType.ALCOHOL_PER_WEEK.value: ("alcohol (drinks/week)", 1),
     }
     _OVER_TIME_SHARES = {
         DynamicRiskFactorsType.ANY_PHYSICAL_ACTIVITY.value: "physical activity (%)",
         DefaultTreatmentsType.STATIN.value: "statin (%)",
         _ANY_BP_MEDICATION: "on BP medication (%)",
+        _REGULAR_DRINKER: "1+ drinks a week (%)",
     }
     _OVER_TIME_AGE_GROUPS = [(36, 46), (46, 56), (56, 66), (66, 76), (76, 200)]
     _OVER_TIME_SEXES = {"men": [NHANESGender.MALE], "women": [NHANESGender.FEMALE]}
@@ -213,12 +219,15 @@ class Validation:
         people = [person for person in people if person.is_alive_at_index(index)]
         variables = list(Validation._OVER_TIME_CONTINUOUS) + list(Validation._OVER_TIME_SHARES)
         variables.remove(Validation._ANY_BP_MEDICATION)
+        variables.remove(Validation._REGULAR_DRINKER)
         variables.append(DynamicRiskFactorsType.AGE.value)
         frame = pd.DataFrame(
             {v: [float(getattr(person, "_" + v)[index]) for person in people] for v in variables}
         )
         count = frame[DefaultTreatmentsType.ANTI_HYPERTENSIVE_COUNT.value]
         frame[Validation._ANY_BP_MEDICATION] = (count > 0).astype(float)
+        drinks = frame[DynamicRiskFactorsType.ALCOHOL_PER_WEEK.value]
+        frame[Validation._REGULAR_DRINKER] = (drinks >= REGULAR_DRINKER).astype(float)
         frame["gender"] = [int(person._gender) for person in people]
         frame["race"] = [int(person._raceEthnicity) for person in people]
         return frame

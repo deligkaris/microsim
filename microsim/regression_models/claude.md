@@ -13,7 +13,7 @@ These classes are **generic** — they are not specific to risk factors or outco
 
 ## Directory Structure
 
-- `__init__.py`: Re-exports all public classes (`RegressionModel`, `CoxRegressionModel`, `LinearRiskFactorModel`, `LogisticRiskFactorModel`, `RandInterceptLogisticRiskFactorModel`, `CoxRiskFactorModel`, `RelativeRiskFactorModel`, `LinearProbabilityRiskFactorModel`, `RoundedLinearRiskFactorModel`, `TwoPartCountRiskFactorModel`). Import from `microsim.regression_models` rather than individual module paths.
+- `__init__.py`: Re-exports all public classes (`RegressionModel`, `CoxRegressionModel`, `LinearRiskFactorModel`, `LogisticRiskFactorModel`, `RandInterceptLogisticRiskFactorModel`, `CoxRiskFactorModel`, `RelativeRiskFactorModel`, `LinearProbabilityRiskFactorModel`, `RoundedLinearRiskFactorModel`, `TwoPartCountRiskFactorModel`, `TwoPartAmountRiskFactorModel`). Import from `microsim.regression_models` rather than individual module paths.
 - `regression_model.py`: Base coefficient container (`RegressionModel`).
 - `cox_regression_model.py`: Cox-specific coefficient container (`CoxRegressionModel`); subclass of `RegressionModel`.
 - `linear_risk_factor_model.py`: Core bridge class (`LinearRiskFactorModel`); all other bridge classes inherit from it.
@@ -24,6 +24,7 @@ These classes are **generic** — they are not specific to risk factors or outco
 - `linear_probability_risk_factor_model.py`: Linear-probability bridge (`LinearProbabilityRiskFactorModel`); adds a residual draw then thresholds at 0.5 to return a boolean.
 - `rounded_linear_risk_factor_model.py`: Rounded-linear bridge (`RoundedLinearRiskFactorModel`); adds a residual draw then rounds to the nearest non-negative integer; used for count-like risk factors (e.g., medication counts).
 - `two_part_count_risk_factor_model.py`: Two-part count (`TwoPartCountRiskFactorModel`); an on/off spec, then for people who are on, 1 + a rounded count; used for the BP medication count.
+- `two_part_amount_risk_factor_model.py`: Two-part amount (`TwoPartAmountRiskFactorModel`); an on/off spec, then for people who are on, an amount on the log scale, never below a minimum; used for alcohol.
 - `model_inputs.py`: Helpers for input tables, which map each coefficient name to a function computing that input from a `Person`.
 
 ## Coefficient Containers
@@ -168,6 +169,15 @@ Not a subclass: holds a `LinearProbabilityRiskFactorModel` (on/off) and a `Round
 - `estimate_next_risk(person)`: Returns `0` when off, else `1 + further units`. Stopping and starting happen only through the on/off spec.
 
 Used for the antihypertensive medication count.
+
+### `TwoPartAmountRiskFactorModel`
+
+Holds a `LinearProbabilityRiskFactorModel` (on/off) and a log-scale `LinearRiskFactorModel` with yearly noise (the amount).
+
+**Key method:**
+- `estimate_next_risk(person)`: Returns `0` when off, else `max(amount, minimum)`.
+
+Used for alcohol (drinks per week; minimum 1, the regular-drinker threshold).
 
 ## model_inputs.py
 

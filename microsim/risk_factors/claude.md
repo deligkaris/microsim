@@ -34,7 +34,7 @@ Dynamic risk factors evolve over time according to statistical models and are up
 - **Metabolic**: `a1c` (glycated hemoglobin), `bmi` (body mass index)
 - **Lipids**: `hdl`, `ldl`, `trig` (triglycerides), `totChol` (total cholesterol)
 - **Cardiovascular**: `afib` (atrial fibrillation, see `afib_model.py`), `pvd` (peripheral vascular disease, see `pvd_model.py`)
-- **Behavioral**: `anyPhysicalActivity`, `alcoholDrinksPerWeek` (see `alcohol_model.py`, `alcohol_category.py`)
+- **Behavioral**: `anyPhysicalActivity`, `alcoholDrinksPerWeek` (yearly model: the two alcohol specs in the table below; baseline for people without a value: `alcohol_model.py`; categories used by outcome models: `alcohol_category.py`)
 - **Anthropometric**: `waist` (waist circumference, see `waist_model.py`)
 - **Renal**: `creatinine`
 
@@ -97,11 +97,7 @@ SD is the year-to-year noise, drawn every year (`draw_residual=True` in
 | Physical activity | on/off | exported at ARIC's level |
 | Statin | on/off | pairs starting 2000 or later; age in 6 categories |
 | BP medication | two specs | pairs starting 2000 or later, last SBP and DBP in both: `anyAntiHypertensive` (on/off, age categories) and `antiHypertensiveExtra` (treated people take 1 + a rounded count) |
-
-All 14 are fit and exported by the microsim-data notebook
-`buildRiskFactorsFromCombinedCohort-updated2026.ipynb`, section "MODELS USED BY MICROSIM", to
-`microsim-data/models/annual_current/`; the files in `data/` are copies. The experiments behind each
-choice are in `microsim-data/eval` (`refit_*.py`). Alcohol and AFib are older specs.
+| Alcohol | two specs | `anyAlcohol`: regular drinker (1+ drinks a week), on/off; `alcoholAmount`: the amount for regular drinkers, log scale, never below 1. Its last value is the amount the last time the person was a regular drinker, with a `newDrinker` term for first-time drinkers. A person who is not a regular drinker is recorded as 0 |
 
 **Validation, and what is still off.** NHANES 1999 adults advanced 18 years against NHANES 2017
 (`Validation.nhanes_over_time_by_group()` in `validation.py` prints the comparison by age group, sex,
@@ -118,6 +114,8 @@ run). Open issues:
 - A1c: share at 6.5+ is 16.6% vs 13.7%
 - BP medication slightly high in people 66+
 - default treatments do not act on the risk factors (statin on LDL, BP medication on SBP/DBP)
+- alcohol: regular drinkers 33% vs 36%; 12 points low in Black and Hispanic adults; the cohorts
+  record few amounts under 1 drink a week and NHANES many, so compare the share at 1+ a week
 
 ## Key Files in This Module
 
@@ -130,7 +128,7 @@ run). Open issues:
   - `afib_model.py`: Atrial fibrillation
   - `pvd_model.py`: Peripheral vascular disease
   - `waist_model.py`: Waist circumference
-  - `alcohol_model.py`: Alcohol consumption
+  - `alcohol_model.py`: Alcohol consumption at baseline (initialization; the yearly model is the two alcohol cohort specs)
   - `education_model.py`: Education (initialization)
   - `modality_model.py`: MRI modality (initialization)
   - `nhanes_linear_risk_factor_model.py`: `NHANESLinearRiskFactorModel` — NHANES-specific linear model (legacy pickle-based)

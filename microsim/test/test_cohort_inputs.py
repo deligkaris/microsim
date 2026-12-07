@@ -57,6 +57,31 @@ class TestNewerCohortInputs(unittest.TestCase):
         self.assertEqual(0, COHORT_INPUTS["lagAnyAntiHypertensive"](untreated))
         self.assertEqual(0, COHORT_INPUTS["lagAntiHypertensiveExtra"](untreated))
 
+    def test_alcohol_inputs_for_a_regular_drinker(self):
+        person = SimpleNamespace(_alcoholDrinksPerWeek=[0.2, 4, 0, 8])
+        self.assertEqual(1, COHORT_INPUTS["lagAnyAlcohol"](person))
+        self.assertEqual(0.5, COHORT_INPUTS["meanLagAnyAlcohol"](person))  # 4 and 8 of 4 years
+        self.assertAlmostEqual(np.log(8), COHORT_INPUTS["logLagAlcoholAmount"](person))
+        # years under 1 drink a week count as 1 in the history mean of the log amounts
+        self.assertAlmostEqual(
+            (np.log(4) + np.log(8)) / 4, COHORT_INPUTS["meanLogLagAlcoholAmount"](person)
+        )
+        self.assertEqual(0, COHORT_INPUTS["newDrinker"](person))
+
+    def test_someone_who_stopped_keeps_the_last_drinking_amount(self):
+        person = SimpleNamespace(_alcoholDrinksPerWeek=[6, 0, 0.5])
+        self.assertEqual(0, COHORT_INPUTS["lagAnyAlcohol"](person))
+        self.assertAlmostEqual(np.log(6), COHORT_INPUTS["logLagAlcoholAmount"](person))
+        self.assertEqual(0, COHORT_INPUTS["newDrinker"](person))
+
+    def test_someone_who_never_was_a_regular_drinker(self):
+        person = SimpleNamespace(_alcoholDrinksPerWeek=[0, 0.9])
+        self.assertEqual(0, COHORT_INPUTS["lagAnyAlcohol"](person))
+        self.assertEqual(0, COHORT_INPUTS["meanLagAnyAlcohol"](person))
+        self.assertEqual(0, COHORT_INPUTS["logLagAlcoholAmount"](person))
+        self.assertEqual(0, COHORT_INPUTS["meanLogLagAlcoholAmount"](person))
+        self.assertEqual(1, COHORT_INPUTS["newDrinker"](person))
+
     def test_every_installed_cohort_spec_has_its_inputs(self):
         # building the repositories fails when a spec coefficient has no input
         from microsim.default_treatments.default_treatment_model_repository import (

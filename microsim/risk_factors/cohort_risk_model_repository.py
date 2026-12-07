@@ -1,13 +1,9 @@
 from microsim.risk_factors.risk_model_repository import RiskModelRepository
-from microsim.regression_models.rounded_linear_risk_factor_model import (
-    RoundedLinearRiskFactorModel,
-)
-from microsim.common.data_loader import load_regression_model
 from microsim.risk_factors.pvd_model import PVDIncidenceModel
 from microsim.risk_factors.age_model import AgeModel
 from microsim.risk_factors.afib_model import AFibIncidenceModel
 from microsim.risk_factors.risk_factor import StaticRiskFactorsType, DynamicRiskFactorsType
-from microsim.risk_factors.cohort_inputs import A1C_LOG_SHIFT, COHORT_INPUTS
+from microsim.risk_factors.cohort_inputs import A1C_LOG_SHIFT, REGULAR_DRINKER
 
 
 class CohortStaticRiskFactorModelRepository:
@@ -27,8 +23,12 @@ class CohortDynamicRiskFactorModelRepository(RiskModelRepository):
         self._repository[DynamicRiskFactorsType.AFIB.value] = AFibIncidenceModel()
         self._repository[DynamicRiskFactorsType.PVD.value] = PVDIncidenceModel()
         self._repository[DynamicRiskFactorsType.AGE.value] = AgeModel()
-        self._repository[DynamicRiskFactorsType.ALCOHOL_PER_WEEK.value] = AlcoholModel(
-            load_regression_model("alcoholDrinksPerWeekCohortModel"), COHORT_INPUTS
+        # a person who is not a regular drinker (under REGULAR_DRINKER a week) is recorded as 0
+        self._initialize_two_part_amount_risk_model(
+            DynamicRiskFactorsType.ALCOHOL_PER_WEEK.value,
+            "anyAlcoholCohortModel",
+            "alcoholAmountCohortModel",
+            minimum=REGULAR_DRINKER,
         )
 
         self._initialize_linear_risk_model(
@@ -65,10 +65,3 @@ class CohortDynamicRiskFactorModelRepository(RiskModelRepository):
         self._initialize_linear_probability_risk_model(
             DynamicRiskFactorsType.ANY_PHYSICAL_ACTIVITY.value, "anyPhysicalActivityCohortModel"
         )
-
-
-class AlcoholModel(RoundedLinearRiskFactorModel):
-    # returns drinks/week; deterministic: unlike the annual cohort models, no yearly noise is drawn
-    def estimate_next_risk(self, person):
-        drinks = super(RoundedLinearRiskFactorModel, self).estimate_next_risk(person)
-        return round(drinks) if drinks > 0 else 0

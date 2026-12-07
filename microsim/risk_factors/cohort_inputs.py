@@ -37,6 +37,38 @@ _HISTORIES = [
 A1C_LOG_SHIFT = 4
 
 
+# alcohol, two specs: regular drinker yes/no; for regular drinkers, the amount
+REGULAR_DRINKER = 1  # drinks per week from which a person counts as a regular drinker
+
+
+def _regular_drinker(person):
+    return 1 if person._alcoholDrinksPerWeek[-1] >= REGULAR_DRINKER else 0
+
+
+def _regular_drinker_share(person):
+    # share of the person's past years as a regular drinker
+    return np.mean(np.asarray(person._alcoholDrinksPerWeek) >= REGULAR_DRINKER)
+
+
+def _log_last_drinking_amount(person):
+    # the amount the last time the person was a regular drinker: someone who resumes drinking
+    # starts from it; for someone who never was, log(REGULAR_DRINKER)
+    for drinks in reversed(person._alcoholDrinksPerWeek):
+        if drinks >= REGULAR_DRINKER:
+            return np.log(drinks)
+    return np.log(REGULAR_DRINKER)
+
+
+def _mean_log_amount(person):
+    # history mean of the log amounts; years as a non-drinker count as REGULAR_DRINKER
+    return np.mean(np.log(np.maximum(person._alcoholDrinksPerWeek, REGULAR_DRINKER)))
+
+
+def _new_drinker(person):
+    # 1 if the person has never been a regular drinker: first-time drinkers start lower
+    return 1 if max(person._alcoholDrinksPerWeek) < REGULAR_DRINKER else 0
+
+
 def _treated_share(person):
     # share of the person's past years on any BP medication
     return np.mean(np.asarray(person._antiHypertensiveCount) >= 1)
@@ -73,6 +105,11 @@ COHORT_INPUTS = {
     "meanLagAnyAntiHypertensive": _treated_share,
     "lagAntiHypertensiveExtra": _further_drugs,
     "meanLagAntiHypertensiveExtra": _mean_further_drugs,
+    "lagAnyAlcohol": _regular_drinker,
+    "meanLagAnyAlcohol": _regular_drinker_share,
+    "logLagAlcoholAmount": _log_last_drinking_amount,
+    "meanLogLagAlcoholAmount": _mean_log_amount,
+    "newDrinker": _new_drinker,
 }
 # age categories, 1 if the age is in [low, high); the category left out of a spec is its reference
 _AGE_CATEGORIES = {

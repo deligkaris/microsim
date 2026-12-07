@@ -91,7 +91,7 @@ class TestGroupTable(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             Validation._print_group_table("by race", table[table["table"] == "by race"])
         self.assertIn("- ", out.getvalue())
-        self.assertIn("cells marked *: 0 of 42", out.getvalue())
+        self.assertIn("cells marked *: 0 of 48", out.getvalue())
 
     def test_printed_table_states_the_rule(self):
         nhanes = _frame(100, sbp=120, statin=0.3)
@@ -119,7 +119,7 @@ class TestOverTimeByGroupRuns(unittest.TestCase):
         with mock.patch.object(Validation, "overTimePopSize", 300):
             with contextlib.redirect_stdout(out):
                 table = Validation.nhanes_over_time_by_group(nWorkers=1)
-        self.assertEqual((6 + 2 + 3 + 10) * 14, len(table))
+        self.assertEqual((6 + 2 + 3 + 10) * 16, len(table))
         self.assertIn("BY AGE GROUP: simulated / NHANES mean", out.getvalue())
         self.assertIn("WOMEN BY AGE GROUP", out.getvalue())
         allSbp = _cell(table, "all", "sbp")
