@@ -677,17 +677,6 @@ class Person:
                 outcomeType, self._age[wave]
             )
 
-    def has_incident_event(self, outcomeType):
-        # luciana-tag..this feels messy there is probably a better way to deal weith this.
-        # age is updated after dementia events are set, so "incident demetnia" is dementia as of
-        # the last wave
-        inSimOutcomes = self.get_outcomes_during_simulation(outcomeType)
-        return (
-            (len(inSimOutcomes) > 0)
-            and (len(self._age) >= 2)
-            and (inSimOutcomes[0][0] == self._age[-2])
-        )
-
     def get_age_at_first_outcome(self, outcomeType, inSim=True):
         if len(self.get_outcomes(outcomeType, inSim=inSim)) > 0:
             return self.get_outcomes(outcomeType, inSim=inSim)[0][0]
@@ -733,13 +722,6 @@ class Person:
         return (
             self._outcomes[outcomeType][-1][0] if (len(self._outcomes[outcomeType]) > 0) else None
         )
-
-    # def get_age_at_first_outcome_in_sim(self, outcomeType):
-    #    for outcome_tuple in self._outcomes[outcomeType]:
-    #        if not outcome_tuple[1].priorToSim:
-    #            age = outcome_tuple[0]
-    #            return age
-    #    return None
 
     def get_age_at_last_outcome_in_sim(self, outcomeType):
         if len(self._outcomes[outcomeType]) > 0:
@@ -834,9 +816,6 @@ class Person:
 
     def has_fatal_mi(self):
         return any([mi.fatal for _, mi in self._outcomes[OutcomeType.MI]])
-
-    def has_incident_dementia(self):
-        return self.has_incident_event(OutcomeType.DEMENTIA)
 
     def has_epilepsy(self):
         return self.has_outcome(OutcomeType.EPILEPSY, inSim=False)
@@ -1034,52 +1013,6 @@ class Person:
         else:  # had outcome in sim
             waveAtFirstOutcome = self.get_wave_for_age(ageAtFirstOutcome)
             return attrList[:waveAtFirstOutcome]
-
-    def get_attr_prior_last_outcome(
-        self, attr, outcomeType
-    ):  # assuming that the attribute is a list of floats
-        attrList = getattr(self, attr)
-        if not self.has_outcome(outcomeType, inSim=False):  # never had this outcome
-            return None
-        ageAtLastOutcome = self.get_age_at_last_outcome_in_sim(outcomeType)
-        if ageAtLastOutcome is None:  # had outcome prior to sim and not in sim
-            return attrList[
-                0
-            ]  # return the baseline attr as our best estimate of the median pre-event attribute
-        else:  # had outcome in sim
-            waveAtLastOutcome = self.get_wave_for_age(ageAtLastOutcome)
-            return attrList[:waveAtLastOutcome]
-
-    def get_attr_since_last_outcome(
-        self, attr, outcomeType
-    ):  # assuming that the attribute is a list of floats
-        attrList = getattr(self, attr)
-        if not self.has_outcome(outcomeType, inSim=False):  # never had this outcome
-            return None
-        ageAtLastOutcome = self.get_age_at_last_outcome_in_sim(outcomeType)
-        if ageAtLastOutcome is None:  # had outcome prior to sim and not in sim
-            return attrList  # return the entire list
-        else:  # had outcome in sim
-            waveAtLastOutcome = self.get_wave_for_age(ageAtLastOutcome)
-            return attrList[waveAtLastOutcome:]
-
-    def get_median_attr_prior_last_outcome(
-        self, attr, outcomeType
-    ):  # assuming that the attribute is a list of floats
-        attrPriorToLastOutcome = self.get_attr_prior_last_outcome(attr, outcomeType)
-        return None if (attrPriorToLastOutcome is None) else np.median(attrPriorToLastOutcome)
-
-    def get_mean_attr_prior_last_outcome(
-        self, attr, outcomeType
-    ):  # assuming that the attribute is a list of floats
-        attrPriorToLastOutcome = self.get_attr_prior_last_outcome(attr, outcomeType)
-        return None if (attrPriorToLastOutcome is None) else np.mean(attrPriorToLastOutcome)
-
-    def get_mean_attr_since_last_outcome(
-        self, attr, outcomeType
-    ):  # assuming that the attribute is a list of floats
-        attrSinceLastOutcome = self.get_attr_since_last_outcome(attr, outcomeType)
-        return None if (attrSinceLastOutcome is None) else np.mean(attrSinceLastOutcome)
 
     # ==========================================================================
     # 13. QALY and survival accounting

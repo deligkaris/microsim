@@ -859,16 +859,6 @@ class TestGenericOutcomeQueries(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             person.has_outcome_during_or_prior_to_wave(3, OutcomeType.STROKE)
 
-    def test_has_incident_event(self):
-        person = _build_person()
-        _set_waves(person, 2)
-        person._outcomes[OutcomeType.STROKE].append(
-            _stroke(61)
-        )  # first in-sim outcome at _age[-2]
-        self.assertTrue(person.has_incident_event(OutcomeType.STROKE))
-        person._outcomes[OutcomeType.MI].append(_mi(62))  # at _age[-1], not incident
-        self.assertFalse(person.has_incident_event(OutcomeType.MI))
-
     def test_get_age_at_first_outcome(self):
         person = _build_person()
         self.assertIsNone(person.get_age_at_first_outcome(OutcomeType.STROKE))
@@ -1016,12 +1006,6 @@ class TestOutcomeShortcuts(unittest.TestCase):
         self.assertTrue(person.has_mi_during_simulation())
         self.assertTrue(person.has_mi_during_wave(1))
         self.assertFalse(person.has_fatal_mi())
-
-    def test_has_incident_dementia(self):
-        person = _build_person()
-        _set_waves(person, 2)
-        person._outcomes[OutcomeType.DEMENTIA].append((61, Outcome(OutcomeType.DEMENTIA, False)))
-        self.assertTrue(person.has_incident_dementia())
 
     def test_has_epilepsy(self):
         person = _build_person()

@@ -203,7 +203,7 @@ person._outcomes[OutcomeType.STROKE] = [
 - Functions that legitimately can return `None` (e.g., `get_age_at_last_outcome`) should be checked for `None` by their callers.
 
 **Functions in `Person` that already filter priorToSim correctly:**
-`get_outcomes_during_simulation`, `has_outcome_during_simulation`, `has_outcome_during_simulation_prior_to_wave`, `get_outcomes` (with default `inSim=True`), `get_age_at_first_outcome` (default `inSim=True`), `get_age_at_last_outcome_in_sim`, `has_outcome_by_age`, `get_person_years_with_outcome_by_end_of_wave`, `has_incident_event`, `get_ages_with_outcome`.
+`get_outcomes_during_simulation`, `has_outcome_during_simulation`, `has_outcome_during_simulation_prior_to_wave`, `get_outcomes` (with default `inSim=True`), `get_age_at_first_outcome` (default `inSim=True`), `get_age_at_last_outcome_in_sim`, `has_outcome_by_age`, `get_person_years_with_outcome_by_end_of_wave`, `get_ages_with_outcome`.
 
 **Regression coverage:** `test/test_outcome_age_handling.py` pins down the convention across these functions.
 

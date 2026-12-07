@@ -111,21 +111,6 @@ class TestGetPersonYearsWithOutcome(unittest.TestCase):
 # --- B. SILENT LOGIC BUGS ----------------------------------------------------
 
 
-class TestHasIncidentEvent(unittest.TestCase):
-    """has_incident_event (person.py:460-467) inspects _outcomes[type][0][0],
-    which is the priorToSim entry's age (None) when one exists. Since
-    None == int_age is False, real in-sim incidents at _age[-2] are missed."""
-
-    def test_detects_in_sim_incident_when_priorToSim_is_at_index_0(self):
-        # EXPECTED FAILURE today: function returns False because [0][0] is None.
-        person = _build_person()
-        person._age = [60, 61, 62]
-        person._waveCompleted = 1
-        _add_priorToSim_stroke(person)
-        _add_in_sim_stroke(person, age=61)  # age == _age[-2]
-        self.assertTrue(person.has_incident_event(OutcomeType.STROKE))
-
-
 class TestGetAgesWithOutcome(unittest.TestCase):
     """get_ages_with_outcome (person.py:822-824) maps every outcome to its age
     without filtering priorToSim, so the returned list contains None when

@@ -1,6 +1,5 @@
 """Tests for the outcome-attribute-slicing functions in person.py:
-get_wave_at_last_outcome, get_attr_prior_first_outcome_in_sim,
-get_attr_prior_last_outcome, get_attr_since_last_outcome and their mean/median wrappers.
+get_wave_at_last_outcome and get_attr_prior_first_outcome_in_sim.
 
 priorToSim outcomes carry age=None (see Person.add_outcome), so these functions must
 detect prior-to-sim outcomes from the outcome records, not from the stored age.
@@ -116,97 +115,6 @@ class TestGetAttrPriorFirstOutcomeInSim(unittest.TestCase):
         self.assertEqual(
             [120, 125], person.get_attr_prior_first_outcome_in_sim("_sbp", OutcomeType.STROKE)
         )
-
-
-class TestGetAttrPriorLastOutcome(unittest.TestCase):
-    def test_never_had_outcome(self):
-        person = _build_person()
-        self.assertIsNone(person.get_attr_prior_last_outcome("_sbp", OutcomeType.STROKE))
-
-    def test_priorToSim_only_returns_baseline(self):
-        person = _build_person()
-        _add_priorToSim_stroke(person)
-        self.assertEqual(120, person.get_attr_prior_last_outcome("_sbp", OutcomeType.STROKE))
-
-    def test_in_sim_outcome(self):
-        person = _build_person()
-        _add_in_sim_stroke(person, age=62)
-        self.assertEqual(
-            [120, 125], person.get_attr_prior_last_outcome("_sbp", OutcomeType.STROKE)
-        )
-
-    def test_priorToSim_and_in_sim_outcome(self):
-        person = _build_person()
-        _add_priorToSim_stroke(person)
-        _add_in_sim_stroke(person, age=62)
-        self.assertEqual(
-            [120, 125], person.get_attr_prior_last_outcome("_sbp", OutcomeType.STROKE)
-        )
-
-    def test_two_in_sim_outcomes_uses_last(self):
-        person = _build_person()
-        _add_in_sim_stroke(person, age=61)
-        _add_in_sim_stroke(person, age=63)
-        self.assertEqual(
-            [120, 125, 130], person.get_attr_prior_last_outcome("_sbp", OutcomeType.STROKE)
-        )
-
-
-class TestGetAttrSinceLastOutcome(unittest.TestCase):
-    def test_never_had_outcome(self):
-        person = _build_person()
-        self.assertIsNone(person.get_attr_since_last_outcome("_sbp", OutcomeType.STROKE))
-
-    def test_priorToSim_only_returns_entire_list(self):
-        person = _build_person()
-        _add_priorToSim_stroke(person)
-        self.assertEqual(
-            [120, 125, 130, 135], person.get_attr_since_last_outcome("_sbp", OutcomeType.STROKE)
-        )
-
-    def test_in_sim_outcome(self):
-        person = _build_person()
-        _add_in_sim_stroke(person, age=62)
-        self.assertEqual(
-            [130, 135], person.get_attr_since_last_outcome("_sbp", OutcomeType.STROKE)
-        )
-
-    def test_priorToSim_and_in_sim_outcome(self):
-        person = _build_person()
-        _add_priorToSim_stroke(person)
-        _add_in_sim_stroke(person, age=62)
-        self.assertEqual(
-            [130, 135], person.get_attr_since_last_outcome("_sbp", OutcomeType.STROKE)
-        )
-
-
-class TestMeanMedianWrappers(unittest.TestCase):
-    def test_median_attr_prior_last_outcome_priorToSim_only(self):
-        person = _build_person()
-        _add_priorToSim_stroke(person)
-        self.assertEqual(
-            120, person.get_median_attr_prior_last_outcome("_sbp", OutcomeType.STROKE)
-        )
-
-    def test_mean_attr_prior_last_outcome_in_sim(self):
-        person = _build_person()
-        _add_in_sim_stroke(person, age=62)
-        self.assertAlmostEqual(
-            122.5, person.get_mean_attr_prior_last_outcome("_sbp", OutcomeType.STROKE)
-        )
-
-    def test_mean_attr_since_last_outcome_priorToSim_only(self):
-        person = _build_person()
-        _add_priorToSim_stroke(person)
-        self.assertAlmostEqual(
-            127.5, person.get_mean_attr_since_last_outcome("_sbp", OutcomeType.STROKE)
-        )
-
-    def test_wrappers_return_none_when_no_outcome(self):
-        person = _build_person()
-        self.assertIsNone(person.get_median_attr_prior_last_outcome("_sbp", OutcomeType.STROKE))
-        self.assertIsNone(person.get_mean_attr_prior_last_outcome("_sbp", OutcomeType.STROKE))
-        self.assertIsNone(person.get_mean_attr_since_last_outcome("_sbp", OutcomeType.STROKE))
 
 
 if __name__ == "__main__":
