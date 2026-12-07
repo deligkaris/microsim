@@ -13,7 +13,7 @@ These classes are **generic** — they are not specific to risk factors or outco
 
 ## Directory Structure
 
-- `__init__.py`: Re-exports all public classes (`RegressionModel`, `CoxRegressionModel`, `LinearRiskFactorModel`, `LogisticRiskFactorModel`, `RandInterceptLogisticRiskFactorModel`, `CoxRiskFactorModel`, `RelativeRiskFactorModel`, `LinearProbabilityRiskFactorModel`, `RoundedLinearRiskFactorModel`). Import from `microsim.regression_models` rather than individual module paths.
+- `__init__.py`: Re-exports all public classes (`RegressionModel`, `CoxRegressionModel`, `LinearRiskFactorModel`, `LogisticRiskFactorModel`, `RandInterceptLogisticRiskFactorModel`, `CoxRiskFactorModel`, `RelativeRiskFactorModel`, `LinearProbabilityRiskFactorModel`, `RoundedLinearRiskFactorModel`, `TwoPartCountRiskFactorModel`). Import from `microsim.regression_models` rather than individual module paths.
 - `regression_model.py`: Base coefficient container (`RegressionModel`).
 - `cox_regression_model.py`: Cox-specific coefficient container (`CoxRegressionModel`); subclass of `RegressionModel`.
 - `linear_risk_factor_model.py`: Core bridge class (`LinearRiskFactorModel`); all other bridge classes inherit from it.
@@ -23,6 +23,7 @@ These classes are **generic** — they are not specific to risk factors or outco
 - `relative_risk_factor_model.py`: Relative-risk bridge (`RelativeRiskFactorModel`); exponentiates the linear predictor; designed for use in multinomial logistic regression (note: relative risks are not odds ratios).
 - `linear_probability_risk_factor_model.py`: Linear-probability bridge (`LinearProbabilityRiskFactorModel`); adds a residual draw then thresholds at 0.5 to return a boolean.
 - `rounded_linear_risk_factor_model.py`: Rounded-linear bridge (`RoundedLinearRiskFactorModel`); adds a residual draw then rounds to the nearest non-negative integer; used for count-like risk factors (e.g., medication counts).
+- `two_part_count_risk_factor_model.py`: Two-part count (`TwoPartCountRiskFactorModel`); an on/off spec, then for people who are on, 1 + a rounded count; used for the BP medication count.
 - `model_inputs.py`: Helpers for input tables, which map each coefficient name to a function computing that input from a `Person`.
 
 ## Coefficient Containers
@@ -70,11 +71,20 @@ The core bridge. Wraps a `RegressionModel` and an input table, computes the line
 
 **Constructor:**
 ```python
-LinearRiskFactorModel(regression_model, inputs, log_transform=False)
+LinearRiskFactorModel(
+    regression_model, inputs, log_transform=False, draw_residual=False, log_shift=0.0
+)
 ```
 
+`log_shift` is for a log model of `value - log_shift` (A1c: `log(A1c - 4)`): the estimate is
+`exp(linear predictor) + log_shift`.
+
+`draw_residual=True` adds a residual draw (from `person._rng`) to every estimate. The cohort risk factor
+specs are one-year steps whose residual SD is the year-to-year noise, so `RiskModelRepository` builds
+them with it on.
+
 **Key methods:**
-- `estimate_next_risk(person, rng=None, withResidual=False)`: Returns the linear predictor (optionally exponentiated if `log_transform=True`; optionally adds a residual draw from `N(residual_mean, residual_std)` when `withResidual=True`).
+- `estimate_next_risk(person, rng=None, withResidual=False)`: Returns the linear predictor, plus a residual draw from `N(residual_mean, residual_std)` when `withResidual=True` or the model was built with `draw_residual=True`, exponentiated if `log_transform=True`. The residual is on the model's scale: log models add it before exponentiating.
 - `get_risk_for_person(person, rng, years)`: Thin wrapper around `estimate_next_risk`; provided for interface consistency with bridge subclasses.
 - `draw_from_residual_distribution(rng)`: Draws one sample from `N(residual_mean, residual_standard_deviation)` using the supplied RNG.
 - `get_intercept()`: Returns `parameters["Intercept"]`; overridden by `CoxRiskFactorModel` to return `0`.
@@ -148,7 +158,16 @@ Linear model for non-negative integer outcomes: computes the linear predictor, a
 **Key method:**
 - `estimate_next_risk(person)`: Returns `max(0, round(linear_predictor + residual))`.
 
-Used for count-like risk factors such as antihypertensive medication counts.
+Used for count-like risk factors.
+
+### `TwoPartCountRiskFactorModel`
+
+Not a subclass: holds a `LinearProbabilityRiskFactorModel` (on/off) and a `RoundedLinearRiskFactorModel` (further units).
+
+**Key method:**
+- `estimate_next_risk(person)`: Returns `0` when off, else `1 + further units`. Stopping and starting happen only through the on/off spec.
+
+Used for the antihypertensive medication count.
 
 ## model_inputs.py
 
@@ -177,9 +196,9 @@ lambdas cannot be pickled. Use the helpers above, or a named module-level functi
 input (e.g. `_square_age` in `outcomes/non_cv_death_model.py`).
 
 Where the tables live:
-- `risk_factors/cohort_inputs.py`: `COHORT_INPUTS`, shared by the 15 cohort risk factor and treatment
-  specs and the AFib incidence model (every cohort spec uses the same `lag<X>`, `meanLag<X>`,
-  `logLag<X>`, demographic and indicator terms).
+- `risk_factors/cohort_inputs.py`: `COHORT_INPUTS`, shared by the cohort risk factor and treatment
+  specs and the AFib incidence model (`lag<X>`, `meanLag<X>`, `logLag<X>`, age categories,
+  demographic and indicator terms).
 - `_INPUTS` next to each other model: AFib prevalence (`risk_factors/afib_model.py`), non-CV death,
   stroke partition, CV/ASCVD (interaction products such as `lagAge#lagSbp#black` and the
   cholesterol/HDL ratios), and the stroke NIHSS/subtype models (alcohol category).

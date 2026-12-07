@@ -7,7 +7,7 @@ This package groups two layers of the "coefficients -> person -> risk" machinery
   from the ``data/*ModelSpec.json`` files.
 - Bridge classes (``LinearRiskFactorModel`` and its subclasses): wrap a container, read
   a Person's attributes, and compute the next risk-factor value or outcome risk (linear,
-  logistic, Cox, relative risk, linear-probability, and rounded-linear variants).
+  logistic, Cox, relative risk, linear-probability, rounded-linear and two-part count variants).
 
     from microsim.regression_models import LinearRiskFactorModel, RegressionModel
 """
@@ -27,6 +27,9 @@ from microsim.regression_models.linear_probability_risk_factor_model import (
 from microsim.regression_models.rounded_linear_risk_factor_model import (
     RoundedLinearRiskFactorModel,
 )
+from microsim.regression_models.two_part_count_risk_factor_model import (
+    TwoPartCountRiskFactorModel,
+)
 
 __all__ = [
     "RegressionModel",
@@ -38,4 +41,5 @@ __all__ = [
     "RelativeRiskFactorModel",
     "LinearProbabilityRiskFactorModel",
     "RoundedLinearRiskFactorModel",
+    "TwoPartCountRiskFactorModel",
 ]

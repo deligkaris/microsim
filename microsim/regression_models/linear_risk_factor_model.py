@@ -9,9 +9,14 @@ class LinearRiskFactorModel:
     inputs maps every non-intercept coefficient name to a function computing that input from a
     Person (see model_inputs.py); a coefficient without an input fails at construction."""
 
-    def __init__(self, regression_model, inputs, log_transform=False):
+    def __init__(
+        self, regression_model, inputs, log_transform=False, draw_residual=False, log_shift=0.0
+    ):
         self.standard_errors = regression_model._coefficient_standard_errors
         self.log_transform = log_transform
+        # a log model of (value - log_shift) returns exp(...) + log_shift
+        self.log_shift = log_shift
+        self.draw_residual = draw_residual  # add a residual draw (person's rng) to every estimate
         if hasattr(regression_model, "_residual_mean") and hasattr(
             regression_model, "_residual_standard_deviation"
         ):
@@ -41,18 +46,17 @@ class LinearRiskFactorModel:
         linear_predictor = self.estimate_next_risk(person)
         return linear_predictor
 
-    # withResidual=False makes continuous risk factor advancement deterministic, shrinking
-    # population variance over time
+    # the residual is on the model's scale: log models add it before exponentiating
     def estimate_next_risk(self, person, rng=None, withResidual=False):
         linearPredictor = self.get_intercept()
         for coeff_name, coeff_val in self.non_intercept_params.items():
             linearPredictor += coeff_val * self.inputs[coeff_name](person)
 
-        if self.log_transform:
-            linearPredictor = np.exp(linearPredictor)
+        if withResidual or self.draw_residual:
+            linearPredictor += self.draw_from_residual_distribution(
+                rng=rng if rng is not None else person._rng
+            )
 
-        return (
-            linearPredictor + self.draw_from_residual_distribution(rng=rng)
-            if withResidual
-            else linearPredictor
-        )
+        if self.log_transform:
+            return np.exp(linearPredictor) + self.log_shift
+        return linearPredictor

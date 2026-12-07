@@ -2,8 +2,8 @@ from microsim.regression_models.linear_risk_factor_model import LinearRiskFactor
 from microsim.regression_models.linear_probability_risk_factor_model import (
     LinearProbabilityRiskFactorModel,
 )
-from microsim.regression_models.rounded_linear_risk_factor_model import (
-    RoundedLinearRiskFactorModel,
+from microsim.regression_models.two_part_count_risk_factor_model import (
+    TwoPartCountRiskFactorModel,
 )
 from microsim.common.data_loader import load_regression_model
 from microsim.risk_factors.risk_factor_bounds import RiskFactorBounds
@@ -33,14 +33,20 @@ class RiskModelRepository:
     def get_model(self, name):
         return BoundedRiskFactorModel(name, self._repository[name])
 
-    def _initialize_linear_risk_model(self, referenceName, modelName, log=False):
+    def _initialize_linear_risk_model(self, referenceName, modelName, log=False, logShift=0.0):
         model = load_regression_model(modelName)
-        self._repository[referenceName] = LinearRiskFactorModel(model, COHORT_INPUTS, log)
+        # annual specs: the residual SD is the year-to-year noise, drawn every year
+        self._repository[referenceName] = LinearRiskFactorModel(
+            model, COHORT_INPUTS, log, draw_residual=True, log_shift=logShift
+        )
 
     def _initialize_linear_probability_risk_model(self, referenceName, modelName):
         model = load_regression_model(modelName)
         self._repository[referenceName] = LinearProbabilityRiskFactorModel(model, COHORT_INPUTS)
 
-    def _initialize_int_rounded_linear_risk_model(self, referenceName, modelName):
-        model = load_regression_model(modelName)
-        self._repository[referenceName] = RoundedLinearRiskFactorModel(model, COHORT_INPUTS)
+    def _initialize_two_part_count_risk_model(self, referenceName, onModelName, furtherModelName):
+        self._repository[referenceName] = TwoPartCountRiskFactorModel(
+            load_regression_model(onModelName),
+            load_regression_model(furtherModelName),
+            COHORT_INPUTS,
+        )

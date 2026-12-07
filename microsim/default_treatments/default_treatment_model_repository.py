@@ -8,6 +8,8 @@ class DefaultTreatmentModelRepository(RiskModelRepository):
         self._initialize_linear_probability_risk_model(
             DefaultTreatmentsType.STATIN.value, "statinCohortModel"
         )
-        self._initialize_int_rounded_linear_risk_model(
-            DefaultTreatmentsType.ANTI_HYPERTENSIVE_COUNT.value, "antiHypertensiveCountCohortModel"
+        self._initialize_two_part_count_risk_model(
+            DefaultTreatmentsType.ANTI_HYPERTENSIVE_COUNT.value,
+            "anyAntiHypertensiveCohortModel",
+            "antiHypertensiveExtraCohortModel",
         )

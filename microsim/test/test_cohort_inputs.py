@@ -24,5 +24,49 @@ class TestCohortInputs(unittest.TestCase):
         self.assertAlmostEqual(np.log(140.0), COHORT_INPUTS["logLagSbp"](self.person))
 
 
+class TestNewerCohortInputs(unittest.TestCase):
+    def test_age_category_covers_its_lower_edge_only(self):
+        category = COHORT_INPUTS["age45to54"]
+        self.assertEqual(1, category(SimpleNamespace(_age=[30, 45])))
+        self.assertEqual(1, category(SimpleNamespace(_age=[54.9])))
+        self.assertEqual(0, category(SimpleNamespace(_age=[55])))
+
+    def test_age_category_by_gender_is_the_product(self):
+        person = SimpleNamespace(_age=[30], _gender=2)
+        self.assertEqual(2, COHORT_INPUTS["ageUnder35#gender"](person))
+        self.assertEqual(0, COHORT_INPUTS["age35to44#gender"](person))
+
+    def test_a1c_input_is_the_log_of_the_distance_above_4(self):
+        self.assertAlmostEqual(
+            np.log(1.5), COHORT_INPUTS["shiftLogLagA1c"](SimpleNamespace(_a1c=[5.0, 5.5]))
+        )
+        # values at or under 4 are read as 4.05
+        self.assertAlmostEqual(
+            np.log(0.05), COHORT_INPUTS["shiftLogLagA1c"](SimpleNamespace(_a1c=[3.8]))
+        )
+
+    def test_bp_medication_inputs(self):
+        person = SimpleNamespace(_antiHypertensiveCount=[0, 1, 3, 2])
+        self.assertEqual(1, COHORT_INPUTS["lagAnyAntiHypertensive"](person))
+        self.assertEqual(0.75, COHORT_INPUTS["meanLagAnyAntiHypertensive"](person))
+        self.assertEqual(1, COHORT_INPUTS["lagAntiHypertensiveExtra"](person))
+        self.assertEqual(0.75, COHORT_INPUTS["meanLagAntiHypertensiveExtra"](person))
+        untreated = SimpleNamespace(_antiHypertensiveCount=[0, 0])
+        self.assertEqual(0, COHORT_INPUTS["lagAnyAntiHypertensive"](untreated))
+        self.assertEqual(0, COHORT_INPUTS["lagAntiHypertensiveExtra"](untreated))
+
+    def test_every_installed_cohort_spec_has_its_inputs(self):
+        # building the repositories fails when a spec coefficient has no input
+        from microsim.default_treatments.default_treatment_model_repository import (
+            DefaultTreatmentModelRepository,
+        )
+        from microsim.risk_factors.cohort_risk_model_repository import (
+            CohortDynamicRiskFactorModelRepository,
+        )
+
+        CohortDynamicRiskFactorModelRepository()
+        DefaultTreatmentModelRepository()
+
+
 if __name__ == "__main__":
     unittest.main()

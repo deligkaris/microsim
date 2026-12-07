@@ -171,6 +171,13 @@ See `microsim/treatment_strategies/claude.md` for detailed guidance on creating 
 3. Run simulation: Call `population.advance(years)` to advance the population forward in time
 4. Analyze results: Use population reporting methods to extract outcomes and statistics
 
+### Validating against NHANES over time
+`Validation.nhanes_over_time()` (`validation.py`) advances NHANES 1999 adults 18 years and compares them
+with NHANES 2017. `Validation.nhanes_over_time_by_group()` prints the same comparison by age group, sex,
+race, and sex by age group; a cell is marked `*` when its mean or spread is off (the rule is printed
+with each table; tolerances are `Validation.overTimeMeanTolerance`, `overTimeShareTolerance`,
+`overTimeSpreadRange`). `nhanes_over_time` calls it on the populations it already has.
+
 **For clinical trial simulations with multiple arms and statistical comparisons, see `microsim/trials/claude.md`**
 
 ## Important Enumerations

@@ -39,6 +39,16 @@ class _LogLast(_Attr):
         return np.log(getattr(person, self._attr)[-1])
 
 
+class _LogLastAbove(_Attr):
+    def __init__(self, name, floor):
+        super().__init__(name)
+        self._floor = floor
+
+    def __call__(self, person):
+        # values under floor + 0.05 are read as floor + 0.05 (as in the notebook fit): log defined
+        return np.log(max(getattr(person, self._attr)[-1], self._floor + 0.05) - self._floor)
+
+
 class _Mean(_Attr):
     def __call__(self, person):
         return np.mean(getattr(person, self._attr))
@@ -56,6 +66,14 @@ class _Indicator(_Attr):
 
     def __call__(self, person):
         return 1 if getattr(person, self._attr) == self._value else 0
+
+
+class _AgeBetween:
+    def __init__(self, low, high):
+        self._low, self._high = low, high
+
+    def __call__(self, person):
+        return 1 if self._low <= person._age[-1] < self._high else 0
 
 
 class _RaceIndicator:
@@ -92,6 +110,11 @@ def log_last(name):
     return _LogLast(name)
 
 
+def log_last_above(name, floor):
+    """Log of the latest value's distance above floor, e.g. log(person._a1c[-1] - 4)."""
+    return _LogLastAbove(name, floor)
+
+
 def mean(name):
     """Mean of a history attribute over all waves so far, e.g. mean("hdl")."""
     return _Mean(name)
@@ -105,6 +128,11 @@ def mean_log(name):
 def indicator(name, value):
     """1 if a static attribute equals value, else 0 (the spec's name[T.value] term)."""
     return _Indicator(name, value)
+
+
+def age_between(low, high):
+    """1 if the current age is in [low, high), else 0 (a spec's age category term)."""
+    return _AgeBetween(low, high)
 
 
 def race_indicator(value):

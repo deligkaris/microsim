@@ -79,6 +79,46 @@ Risk factor model parameters (regression coefficients, intercepts, variance) are
 
 These JSON specifications are loaded by the model repositories and used to parameterize the statistical models.
 
+**Cohort specs are one-year steps**, fit on the pooled cohorts only (NHANES is used only to validate;
+no calendar time, no level adjustment to NHANES). Base form:
+`next year = own last value + own history mean + age + gender + race + smoking + noise`. The residual
+SD is the year-to-year noise, drawn every year (`draw_residual=True` in
+`RiskModelRepository._initialize_linear_risk_model`; on the model's scale for log models).
+
+| Model | Scale | Differences from the base form |
+|---|---|---|
+| SBP, DBP | log | age in 6 categories, each also by gender |
+| HDL | log | no age term |
+| Triglycerides | log | fit on visit pairs 5+ years apart |
+| LDL | plain | fit on visit pairs 5+ years apart |
+| Creatinine | log | |
+| Total cholesterol, BMI, waist | plain | |
+| A1c | log(A1c - 4) | no history mean; age in 5 categories; `diabetes` term (A1c ever 6.5+) |
+| Physical activity | on/off | exported at ARIC's level |
+| Statin | on/off | pairs starting 2000 or later; age in 6 categories |
+| BP medication | two specs | pairs starting 2000 or later, last SBP and DBP in both: `anyAntiHypertensive` (on/off, age categories) and `antiHypertensiveExtra` (treated people take 1 + a rounded count) |
+
+All 14 are fit and exported by the microsim-data notebook
+`buildRiskFactorsFromCombinedCohort-updated2026.ipynb`, section "MODELS USED BY MICROSIM", to
+`microsim-data/models/annual_current/`; the files in `data/` are copies. The experiments behind each
+choice are in `microsim-data/eval` (`refit_*.py`). Alcohol and AFib are older specs.
+
+**Validation, and what is still off.** NHANES 1999 adults advanced 18 years against NHANES 2017
+(`Validation.nhanes_over_time_by_group()` in `validation.py` prints the comparison by age group, sex,
+race, and sex by age group, and marks the cells that are off):
+43 of 84 cells fail, about 105-110 of 210 group cells, about 60-65 of those on the mean (varies by
+run). Open issues:
+- SBP about 5.5 mmHg low, mostly under age 56 (cohort vs US population; the random-zero device
+  correction was considered and declined)
+- triglycerides about 19 mg/dL high: the US decline over time, which the models cannot follow (see
+  the comment in `cohort_risk_model_repository.py`)
+- physical activity 12 to 23 points low at ages 66+
+- total cholesterol and LDL about 0.3 SD high in women aged 36-45
+- HDL spread about 20% too wide; A1c and creatinine spread narrow by SD
+- A1c: share at 6.5+ is 16.6% vs 13.7%
+- BP medication slightly high in people 66+
+- default treatments do not act on the risk factors (statin on LDL, BP medication on SBP/DBP)
+
 ## Key Files in This Module
 
 - `risk_factor.py`: Core enumerations (DynamicRiskFactorsType, StaticRiskFactorsType, CategoricalRiskFactorsType, ContinuousRiskFactorsType)

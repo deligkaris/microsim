@@ -23,8 +23,10 @@ class StaticRiskFactorOverTimeRepository(RiskModelRepository):
 class StaticDefaultTreatmentModelRepository(RiskModelRepository):
     def __init__(self):
         super().__init__()
-        self._initialize_int_rounded_linear_risk_model(
-            DefaultTreatmentsType.ANTI_HYPERTENSIVE_COUNT.value, "antiHypertensiveCountCohortModel"
+        self._initialize_two_part_count_risk_model(
+            DefaultTreatmentsType.ANTI_HYPERTENSIVE_COUNT.value,
+            "anyAntiHypertensiveCohortModel",
+            "antiHypertensiveExtraCohortModel",
         )
 
     def get_model(self, name):

@@ -5,7 +5,7 @@ class RoundedLinearRiskFactorModel(LinearRiskFactorModel):
     def __init__(self, regression_model, inputs):
         super(RoundedLinearRiskFactorModel, self).__init__(regression_model, inputs, False)
 
-    # apply inverse logit to the linear predictor
+    # prediction + noise, rounded to a whole number, never below 0
     def estimate_next_risk(self, person):
         linearRisk = super(RoundedLinearRiskFactorModel, self).estimate_next_risk(person)
         riskWithResidual = round(linearRisk + self.draw_from_residual_distribution(person._rng))

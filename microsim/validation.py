@@ -167,28 +167,206 @@ class Validation:
         pop.print_baseline_summary()
         return {"2007": metrics2007, "2013Hypertension": Validation._baseline_metrics(pop)}
 
+    # --- over time validation by group (nhanes_over_time_by_group) ---
+    overTimePopSize = 100000
+    # a cell is off when the simulated mean is further than this from the NHANES one ...
+    overTimeMeanTolerance = 0.15  # ... in NHANES standard deviations (continuous variables)
+    overTimeShareTolerance = 0.05  # ... as a share (yes/no variables)
+    # ... or when simulated SD / NHANES SD is outside this range (continuous variables)
+    overTimeSpreadRange = (0.85, 1.15)
+    _ANY_BP_MEDICATION = "anyAntiHypertensive"
+    # variable: (label, decimals)
+    _OVER_TIME_CONTINUOUS = {
+        DynamicRiskFactorsType.SBP.value: ("SBP", 1),
+        DynamicRiskFactorsType.DBP.value: ("DBP", 1),
+        DynamicRiskFactorsType.A1C.value: ("A1c", 2),
+        DynamicRiskFactorsType.HDL.value: ("HDL", 1),
+        DynamicRiskFactorsType.LDL.value: ("LDL", 1),
+        DynamicRiskFactorsType.TRIG.value: ("triglycerides", 1),
+        DynamicRiskFactorsType.TOT_CHOL.value: ("total cholesterol", 1),
+        DynamicRiskFactorsType.BMI.value: ("BMI", 1),
+        DynamicRiskFactorsType.WAIST.value: ("waist", 1),
+        DynamicRiskFactorsType.CREATININE.value: ("creatinine", 2),
+        DefaultTreatmentsType.ANTI_HYPERTENSIVE_COUNT.value: ("BP medications (number)", 2),
+    }
+    _OVER_TIME_SHARES = {
+        DynamicRiskFactorsType.ANY_PHYSICAL_ACTIVITY.value: "physical activity (%)",
+        DefaultTreatmentsType.STATIN.value: "statin (%)",
+        _ANY_BP_MEDICATION: "on BP medication (%)",
+    }
+    _OVER_TIME_AGE_GROUPS = [(36, 46), (46, 56), (56, 66), (66, 76), (76, 200)]
+    _OVER_TIME_SEXES = {"men": [NHANESGender.MALE], "women": [NHANESGender.FEMALE]}
+    _OVER_TIME_RACES = {
+        "white": [RaceEthnicity.NON_HISPANIC_WHITE],
+        "black": [RaceEthnicity.NON_HISPANIC_BLACK],
+        "hispanic": [RaceEthnicity.MEXICAN_AMERICAN, RaceEthnicity.OTHER_HISPANIC],
+    }
+
     @staticmethod
-    def nhanes_over_time(nWorkers=5, path=None, distributions=False):
-        """Performs the over time validation of a population against the NHANES sample.
-        The advanced 1999 population excludes people with a history of stroke or MI, like the
-        Burke2024 cohort; the immigration/age filters apply only to the NHANES 2017 comparison
-        population.
-        People that died prior to 2017 are not removed from the simulation population, if the
-        simulation population is large enough
-        and the death models work well, the resulting simulated population from an advancement of
-        18 years should be close to the
-        NHANES comparison population.
-        nWorkers determines the number of cores used
-        path=None will result in displaying the figures whereas an actual path will export them to
-        that path
-        distributions applies to both the simulated 1999 population and the NHANES 2017 comparison
-        population
-        Returns {"simSummary", "nhanesSummary", "cvRates", "dementiaIncidence"}: the last-wave
-        distribution summary of the advanced population and of the NHANES comparison population,
-        the standardized CV rates and the dementia incidence, for
-        print_over_time_with_burke2024."""
+    def _age_group_label(low, high):
+        return f"{low}+" if high >= 120 else f"{low}-{high - 1}"
+
+    @staticmethod
+    def _over_time_frame(people, index):
+        """One row per person alive at index: the compared variables at that index, plus age,
+        gender and race."""
+        people = [person for person in people if person.is_alive_at_index(index)]
+        variables = list(Validation._OVER_TIME_CONTINUOUS) + list(Validation._OVER_TIME_SHARES)
+        variables.remove(Validation._ANY_BP_MEDICATION)
+        variables.append(DynamicRiskFactorsType.AGE.value)
+        frame = pd.DataFrame(
+            {v: [float(getattr(person, "_" + v)[index]) for person in people] for v in variables}
+        )
+        count = frame[DefaultTreatmentsType.ANTI_HYPERTENSIVE_COUNT.value]
+        frame[Validation._ANY_BP_MEDICATION] = (count > 0).astype(float)
+        frame["gender"] = [int(person._gender) for person in people]
+        frame["race"] = [int(person._raceEthnicity) for person in people]
+        return frame
+
+    @staticmethod
+    def _over_time_groups():
+        """Returns {table title: [(group label, selector)]}; a selector picks a frame's rows."""
+
+        def ages(low, high):
+            return lambda d: (d["age"] >= low) & (d["age"] < high)
+
+        def among(column, values):
+            return lambda d: d[column].isin([int(value) for value in values])
+
+        def both(first, second):
+            return lambda d: first(d) & second(d)
+
+        ageGroups = [
+            (Validation._age_group_label(low, high), ages(low, high))
+            for low, high in Validation._OVER_TIME_AGE_GROUPS
+        ]
+        sexes = [(sex, among("gender", v)) for sex, v in Validation._OVER_TIME_SEXES.items()]
+        races = [(race, among("race", v)) for race, v in Validation._OVER_TIME_RACES.items()]
+        tables = {
+            "by age group": [("all", ages(0, 200))] + ageGroups,
+            "by sex": sexes,
+            "by race": races,
+        }
+        for sex, isSex in sexes:
+            tables[f"{sex} by age group"] = [
+                (f"{sex} {label}", both(isSex, inAges)) for label, inAges in ageGroups
+            ]
+        return tables
+
+    @staticmethod
+    def _group_table(sim, nhanes, tables):
+        """Compares the two frames of _over_time_frame in every group of tables (see
+        _over_time_groups). One row per variable and group: the two means, their gap (in standard
+        deviations of the whole NHANES frame, or as a share for yes/no variables), the ratio of
+        the two SDs, and whether the cell is off, and off on the mean (see the tolerances)."""
+        low, high = Validation.overTimeSpreadRange
+        rows = []
+        with np.errstate(invalid="ignore"):  # an empty group gives nan, handled below
+            for title, groups in tables.items():
+                for label, selector in groups:
+                    s, n = sim[selector(sim)], nhanes[selector(nhanes)]
+                    for variable in Validation._OVER_TIME_CONTINUOUS:
+                        gap = (s[variable].mean() - n[variable].mean()) / nhanes[variable].std()
+                        ratio = s[variable].std() / n[variable].std()
+                        offOnMean = not abs(gap) <= Validation.overTimeMeanTolerance
+                        off = offOnMean or not low <= ratio <= high
+                        rows.append(
+                            (title, label, variable, s[variable].mean(), n[variable].mean())
+                        )
+                        rows[-1] += (gap, ratio, off, offOnMean, len(s), len(n))
+                    for variable in Validation._OVER_TIME_SHARES:
+                        gap = s[variable].mean() - n[variable].mean()
+                        off = not abs(gap) <= Validation.overTimeShareTolerance
+                        rows.append(
+                            (title, label, variable, s[variable].mean(), n[variable].mean())
+                        )
+                        rows[-1] += (gap, np.nan, off, off, len(s), len(n))
+        columns = ["table", "group", "variable", "simulated", "nhanes", "gap", "sdRatio"]
+        columns += ["off", "offOnMean", "nSimulated", "nNhanes"]
+        table = pd.DataFrame(rows, columns=columns)
+        # a group with nobody on one side cannot be compared: shown as "-", not counted as off
+        empty = (table["nSimulated"] == 0) | (table["nNhanes"] == 0)
+        table.loc[empty, ["off", "offOnMean"]] = False
+        return table
+
+    @staticmethod
+    def _off_rule():
+        low, high = Validation.overTimeSpreadRange
+        return (
+            f"* = off: the mean differs by more than {Validation.overTimeMeanTolerance:g} NHANES "
+            f"standard deviations ({100 * Validation.overTimeShareTolerance:g} percentage points "
+            f"for shares),\n  or the simulated spread (SD) is under {low:g} or over {high:g} "
+            "times the NHANES one"
+        )
+
+    @staticmethod
+    def _print_group_table(title, table):
+        """Prints one table of _group_table: the means, then the spreads, then the count of cells
+        that are off. The rule for "off" is printed under the title."""
+        groups = list(dict.fromkeys(table["group"]))
+        cells = table.set_index(["variable", "group"])
+        width = 16
+        header = f"{'':<25}" + "".join([f"{group:>{width}}" for group in groups])
+        print(f"\n{title.upper()}: simulated / NHANES mean")
+        print(Validation._off_rule())
+        print(header)
+        labels = {v: (label, d) for v, (label, d) in Validation._OVER_TIME_CONTINUOUS.items()}
+        labels.update({v: (label, 0) for v, label in Validation._OVER_TIME_SHARES.items()})
+        for variable, (label, decimals) in labels.items():
+            scale = 100 if variable in Validation._OVER_TIME_SHARES else 1
+            line = f"{label:<25}"
+            for group in groups:
+                cell = cells.loc[(variable, group)]
+                if cell["nSimulated"] == 0 or cell["nNhanes"] == 0:
+                    text = "- "
+                else:
+                    text = f"{scale * cell['simulated']:.{decimals}f}/"
+                    text += f"{scale * cell['nhanes']:.{decimals}f}" + (
+                        "*" if cell["off"] else " "
+                    )
+                line += f"{text:>{width}}"
+            print(line)
+        print("spread: simulated SD / NHANES SD")
+        for variable, (label, _) in Validation._OVER_TIME_CONTINUOUS.items():
+            line = f"{label:<25}"
+            for group in groups:
+                ratio = cells.loc[(variable, group), "sdRatio"]
+                line += f"{'- ' if np.isnan(ratio) else f'{ratio:.2f} ':>{width}}"
+            print(line)
+        print(
+            f"cells marked *: {int(table['off'].sum())} of {len(table)}; "
+            f"off on the mean: {int(table['offOnMean'].sum())}"
+        )
+
+    @staticmethod
+    def nhanes_over_time_by_group(pop=None, nhanesPop=None, nWorkers=5, distributions=False):
+        """The over time validation by group: people alive after the 18 years against the NHANES
+        2017 comparison population, by age group, by sex, by race, and by sex and age group.
+        pop, nhanesPop: the populations of nhanes_over_time_pops; made here when not given.
+        Each cell shows the simulated and the NHANES mean (shares in %). A cell is marked * (off)
+        when the mean differs by more than overTimeMeanTolerance NHANES standard deviations
+        (overTimeShareTolerance for shares), or the simulated SD is outside overTimeSpreadRange
+        times the NHANES SD. The standard deviation that scales a gap is the one of the whole
+        comparison population.
+        Returns the table as a dataframe, one row per variable and group (see _group_table)."""
+        if pop is None or nhanesPop is None:
+            pop, nhanesPop = Validation.nhanes_over_time_pops(nWorkers, distributions)
+        sim = Validation._over_time_frame(pop._people, -1)
+        nhanes = Validation._over_time_frame(nhanesPop._people, 0)
+        table = Validation._group_table(sim, nhanes, Validation._over_time_groups())
+        print("\nVALIDATION OF VASCULAR RISK FACTORS OVER TIME BY GROUP")
+        print(f"simulated: {len(sim)} people alive after 18 years; NHANES 2017: {len(nhanes)}")
+        for title in dict.fromkeys(table["table"]):
+            Validation._print_group_table(title, table[table["table"] == title])
+        return table
+
+    @staticmethod
+    def nhanes_over_time_pops(nWorkers=5, distributions=False):
+        """Returns (pop, nhanesPop), the two populations of the over time validation: NHANES 1999
+        adults without a history of stroke or MI advanced 18 years, and the NHANES 2017 comparison
+        population (ages 36+, US-born or 15+ years in the US). See nhanes_over_time."""
         nYears = 18
-        popSize = 100000
+        popSize = Validation.overTimePopSize
         # like the Burke2024 cohort, the advanced population excludes people with a history of
         # stroke or MI; a person-level filter, since the seeded priorToSim outcomes only exist on
         # a constructed Person. No prior CV is equivalent: the MI prevalence partition gives every
@@ -220,6 +398,29 @@ class Validation:
         nhanesPop = PopulationFactory.get_nhanes_population(
             n=popSize, year=2017, personFilters=pf, nhanesWeights=True, distributions=distributions
         )
+        return pop, nhanesPop
+
+    @staticmethod
+    def nhanes_over_time(nWorkers=5, path=None, distributions=False):
+        """Performs the over time validation of a population against the NHANES sample.
+        The advanced 1999 population excludes people with a history of stroke or MI, like the
+        Burke2024 cohort; the immigration/age filters apply only to the NHANES 2017 comparison
+        population.
+        People that died prior to 2017 are not removed from the simulation population, if the
+        simulation population is large enough
+        and the death models work well, the resulting simulated population from an advancement of
+        18 years should be close to the
+        NHANES comparison population.
+        nWorkers determines the number of cores used
+        path=None will result in displaying the figures whereas an actual path will export them to
+        that path
+        distributions applies to both the simulated 1999 population and the NHANES 2017 comparison
+        population
+        Returns {"simSummary", "nhanesSummary", "cvRates", "dementiaIncidence", "byGroup"}: the
+        last-wave distribution summary of the advanced population and of the NHANES comparison
+        population, the standardized CV rates and the dementia incidence, for
+        print_over_time_with_burke2024, and the table of nhanes_over_time_by_group."""
+        pop, nhanesPop = Validation.nhanes_over_time_pops(nWorkers, distributions)
 
         print("\nVALIDATION OF VASCULAR RISK FACTORS OVER TIME")
         pop.plot_vascular_rfs_last_wave(nhanesPop, path=path)
@@ -230,7 +431,9 @@ class Validation:
         print("\nVALIDATION OF DEMENTIA INCIDENCE")
         dementiaIncidence = pop.get_outcome_incidence(OutcomeType.DEMENTIA)
         pop.print_outcome_incidence(outcomeType=OutcomeType.DEMENTIA, summary=dementiaIncidence)
+        byGroup = Validation.nhanes_over_time_by_group(pop, nhanesPop)
         return {
+            "byGroup": byGroup,
             "simSummary": pop.get_summary_at_index(-1),
             "nhanesSummary": nhanesPop.get_summary_at_index(-1),
             "cvRates": cvRates,
