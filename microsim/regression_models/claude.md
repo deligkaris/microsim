@@ -13,7 +13,7 @@ These classes are **generic** — they are not specific to risk factors or outco
 
 ## Directory Structure
 
-- `__init__.py`: Re-exports all public classes (`RegressionModel`, `CoxRegressionModel`, `LinearRiskFactorModel`, `LogisticRiskFactorModel`, `RandInterceptLogisticRiskFactorModel`, `CoxRiskFactorModel`, `RelativeRiskFactorModel`, `LinearProbabilityRiskFactorModel`, `RoundedLinearRiskFactorModel`, `TwoPartCountRiskFactorModel`, `TwoPartAmountRiskFactorModel`). Import from `microsim.regression_models` rather than individual module paths.
+- `__init__.py`: Re-exports all public classes (`RegressionModel`, `CoxRegressionModel`, `LinearRiskFactorModel`, `LogisticRiskFactorModel`, `RandInterceptLogisticRiskFactorModel`, `CoxRiskFactorModel`, `RelativeRiskFactorModel`, `ProbitRiskFactorModel`, `RoundedLinearRiskFactorModel`, `TwoPartCountRiskFactorModel`, `TwoPartAmountRiskFactorModel`). Import from `microsim.regression_models` rather than individual module paths.
 - `regression_model.py`: Base coefficient container (`RegressionModel`).
 - `cox_regression_model.py`: Cox-specific coefficient container (`CoxRegressionModel`); subclass of `RegressionModel`.
 - `linear_risk_factor_model.py`: Core bridge class (`LinearRiskFactorModel`); all other bridge classes inherit from it.
@@ -21,7 +21,7 @@ These classes are **generic** — they are not specific to risk factors or outco
 - `rand_intercept_logistic_risk_factor_model.py`: Logistic bridge with a per-person random intercept (`RandInterceptLogisticRiskFactorModel`); used for longitudinal binary outcomes.
 - `cox_risk_factor_model.py`: Cox proportional-hazards bridge (`CoxRiskFactorModel`); converts the linear predictor and baseline cumulative hazard into an annual event probability.
 - `relative_risk_factor_model.py`: Relative-risk bridge (`RelativeRiskFactorModel`); exponentiates the linear predictor; designed for use in multinomial logistic regression (note: relative risks are not odds ratios).
-- `linear_probability_risk_factor_model.py`: Linear-probability bridge (`LinearProbabilityRiskFactorModel`); adds a residual draw then thresholds at 0.5 to return a boolean.
+- `probit_risk_factor_model.py`: Probit bridge (`ProbitRiskFactorModel`); adds a residual draw then thresholds at 0.5 to return a boolean.
 - `rounded_linear_risk_factor_model.py`: Rounded-linear bridge (`RoundedLinearRiskFactorModel`); adds a residual draw then rounds to the nearest non-negative integer; used for count-like risk factors (e.g., medication counts).
 - `two_part_count_risk_factor_model.py`: Two-part count (`TwoPartCountRiskFactorModel`); an on/off spec, then for people who are on, 1 + a rounded count; used for the BP medication count.
 - `two_part_amount_risk_factor_model.py`: Two-part amount (`TwoPartAmountRiskFactorModel`); an on/off spec, then for people who are on, an amount on the log scale, never below a minimum; used for alcohol.
@@ -62,7 +62,7 @@ LinearRiskFactorModel
   ├── LogisticRiskFactorModel
   │     └── RandInterceptLogisticRiskFactorModel
   ├── RelativeRiskFactorModel
-  ├── LinearProbabilityRiskFactorModel
+  ├── ProbitRiskFactorModel
   └── RoundedLinearRiskFactorModel
 ```
 
@@ -145,9 +145,9 @@ Exponentiates the linear predictor to produce a relative risk (not an odds ratio
 **Key method:**
 - `estimate_rel_risk(person)`: Returns `exp(linear_predictor)`.
 
-### `LinearProbabilityRiskFactorModel`
+### `ProbitRiskFactorModel`
 
-Linear probability model: computes the linear predictor, adds a residual draw from the model's residual distribution (using `person._rng`), then thresholds at 0.5 to return a boolean.
+Probit model for on/off values (the specs have residual SD 1 and the 0.5 in the intercept): computes the linear predictor, adds a residual draw from the model's residual distribution (using `person._rng`), then thresholds at 0.5 to return a boolean.
 
 **Key method:**
 - `estimate_next_risk(person)`: Returns `True` if `linear_predictor + residual > 0.5`, else `False`.
@@ -163,7 +163,7 @@ Used for count-like risk factors.
 
 ### `TwoPartCountRiskFactorModel`
 
-Not a subclass: holds a `LinearProbabilityRiskFactorModel` (on/off) and a `RoundedLinearRiskFactorModel` (further units).
+Not a subclass: holds a `ProbitRiskFactorModel` (on/off) and a `RoundedLinearRiskFactorModel` (further units).
 
 **Key method:**
 - `estimate_next_risk(person)`: Returns `0` when off, else `1 + further units`. Stopping and starting happen only through the on/off spec.
@@ -172,7 +172,7 @@ Used for the antihypertensive medication count.
 
 ### `TwoPartAmountRiskFactorModel`
 
-Holds a `LinearProbabilityRiskFactorModel` (on/off) and a log-scale `LinearRiskFactorModel` with yearly noise (the amount).
+Holds a `ProbitRiskFactorModel` (on/off) and a log-scale `LinearRiskFactorModel` with yearly noise (the amount).
 
 **Key method:**
 - `estimate_next_risk(person)`: Returns `0` when off, else `max(amount, minimum)`.

@@ -62,6 +62,6 @@ class CohortDynamicRiskFactorModelRepository(RiskModelRepository):
             DynamicRiskFactorsType.DBP.value, "logDbpCohortModel", log=True
         )
 
-        self._initialize_linear_probability_risk_model(
+        self._initialize_probit_risk_model(
             DynamicRiskFactorsType.ANY_PHYSICAL_ACTIVITY.value, "anyPhysicalActivityCohortModel"
         )

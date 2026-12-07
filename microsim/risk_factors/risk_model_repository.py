@@ -1,6 +1,6 @@
 from microsim.regression_models.linear_risk_factor_model import LinearRiskFactorModel
-from microsim.regression_models.linear_probability_risk_factor_model import (
-    LinearProbabilityRiskFactorModel,
+from microsim.regression_models.probit_risk_factor_model import (
+    ProbitRiskFactorModel,
 )
 from microsim.regression_models.two_part_amount_risk_factor_model import (
     TwoPartAmountRiskFactorModel,
@@ -43,9 +43,9 @@ class RiskModelRepository:
             model, COHORT_INPUTS, log, draw_residual=True, log_shift=logShift
         )
 
-    def _initialize_linear_probability_risk_model(self, referenceName, modelName):
+    def _initialize_probit_risk_model(self, referenceName, modelName):
         model = load_regression_model(modelName)
-        self._repository[referenceName] = LinearProbabilityRiskFactorModel(model, COHORT_INPUTS)
+        self._repository[referenceName] = ProbitRiskFactorModel(model, COHORT_INPUTS)
 
     def _initialize_two_part_count_risk_model(self, referenceName, onModelName, furtherModelName):
         self._repository[referenceName] = TwoPartCountRiskFactorModel(

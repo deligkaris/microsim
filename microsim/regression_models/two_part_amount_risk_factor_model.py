@@ -1,5 +1,5 @@
-from microsim.regression_models.linear_probability_risk_factor_model import (
-    LinearProbabilityRiskFactorModel,
+from microsim.regression_models.probit_risk_factor_model import (
+    ProbitRiskFactorModel,
 )
 from microsim.regression_models.linear_risk_factor_model import LinearRiskFactorModel
 
@@ -9,7 +9,7 @@ class TwoPartAmountRiskFactorModel:
     on, the amount, modeled on the log scale and never below minimum. People who are off get 0."""
 
     def __init__(self, on_regression_model, amount_regression_model, inputs, minimum):
-        self._on = LinearProbabilityRiskFactorModel(on_regression_model, inputs)
+        self._on = ProbitRiskFactorModel(on_regression_model, inputs)
         self._amount = LinearRiskFactorModel(
             amount_regression_model, inputs, log_transform=True, draw_residual=True
         )

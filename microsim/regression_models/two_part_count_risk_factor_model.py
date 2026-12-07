@@ -1,5 +1,5 @@
-from microsim.regression_models.linear_probability_risk_factor_model import (
-    LinearProbabilityRiskFactorModel,
+from microsim.regression_models.probit_risk_factor_model import (
+    ProbitRiskFactorModel,
 )
 from microsim.regression_models.rounded_linear_risk_factor_model import (
     RoundedLinearRiskFactorModel,
@@ -12,7 +12,7 @@ class TwoPartCountRiskFactorModel:
     spec, so the count spec's noise cannot send a person who is on back to zero."""
 
     def __init__(self, on_regression_model, further_regression_model, inputs):
-        self._on = LinearProbabilityRiskFactorModel(on_regression_model, inputs)
+        self._on = ProbitRiskFactorModel(on_regression_model, inputs)
         self._further = RoundedLinearRiskFactorModel(further_regression_model, inputs)
 
     def estimate_next_risk(self, person):

@@ -53,7 +53,7 @@ come out untreated. Treatment strategies are not gated.
 ### Repository Implementation
 - `default_treatment_model_repository.py`: Contains `DefaultTreatmentModelRepository`
   - Registers statistical models for predicting default treatment changes over time
-  - Statin: linear probability model. BP medication count: two-part count model (on/off spec, then 1 + further drugs)
+  - Statin: probit model. BP medication count: two-part count model (on/off spec, then 1 + further drugs)
 
 ### Model Specification Files
 - Location: `data/*CohortModelSpec.json`
@@ -81,7 +81,7 @@ data/*CohortModelSpec.json
    - Initializes models using cohort model specifications
 
 2. **Model types**:
-   - `LinearProbabilityRiskFactorModel`: For probability-based treatments (statin)
+   - `ProbitRiskFactorModel`: For on/off treatments (statin)
    - `TwoPartCountRiskFactorModel`: For count-based treatments (medication counts)
 
 ## Integration with Person Class
@@ -233,7 +233,7 @@ Default treatments are available to outcome models through their input tables (e
    class DefaultTreatmentModelRepository(RiskModelRepository):
        def __init__(self):
            super().__init__()
-           self._initialize_linear_probability_risk_model(
+           self._initialize_probit_risk_model(
                DefaultTreatmentsType.NEW_TREATMENT.value, "newTreatmentCohortModel"
            )
    ```
