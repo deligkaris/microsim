@@ -277,42 +277,49 @@ class TestAdvance(unittest.TestCase):
 
 
 class TestAdvanceRiskFactorsAndTreatments(unittest.TestCase):
-    def test_advance_risk_factors_appends_model_estimate(self):
+    def test_risk_factors_append_model_estimate(self):
         person = _build_person()
-        person.advance_risk_factors(_ModelRepository({"sbp": 130}))
+        person.advance_risk_factors_and_treatments(
+            _ModelRepository({"sbp": 130}), _ModelRepository()
+        )
         self.assertEqual([120, 130], person._sbp)
 
-    def test_advance_risk_factors_applies_bounds(self):
+    def test_risk_factors_apply_bounds(self):
         person = _build_person()
-        person.advance_risk_factors(_ModelRepository({"sbp": 500}))
+        person.advance_risk_factors_and_treatments(
+            _ModelRepository({"sbp": 500}), _ModelRepository()
+        )
         self.assertEqual(297.0, person._sbp[-1])
 
-    def test_advance_risk_factors_applies_child_bounds(self):
+    def test_risk_factors_apply_child_bounds(self):
         person = _build_person(age=10)
-        person.advance_risk_factors(
-            _ModelRepository({"age": lambda p: p._age[-1] + 1, "sbp": 500})
+        person.advance_risk_factors_and_treatments(
+            _ModelRepository({"age": lambda p: p._age[-1] + 1, "sbp": 500}), _ModelRepository()
         )
         self.assertEqual(11, person._age[-1])
         self.assertEqual(190.3, person._sbp[-1])
 
-    def test_advance_risk_factors_crosses_into_adulthood(self):
+    def test_risk_factors_cross_into_adulthood(self):
         person = _build_person(age=17)
-        person.advance_risk_factors(
-            _ModelRepository({"age": lambda p: p._age[-1] + 1, "sbp": 500})
+        person.advance_risk_factors_and_treatments(
+            _ModelRepository({"age": lambda p: p._age[-1] + 1, "sbp": 500}), _ModelRepository()
         )
         self.assertEqual(18, person._age[-1])
         self.assertEqual(297.0, person._sbp[-1])
 
     def test_risk_factors_see_last_years_values(self):
         person = _build_person()
-        person.advance_risk_factors(_ModelRepository({"sbp": 130, "dbp": lambda p: p._sbp[-1]}))
+        person.advance_risk_factors_and_treatments(
+            _ModelRepository({"sbp": 130, "dbp": lambda p: p._sbp[-1]}), _ModelRepository()
+        )
         self.assertEqual([120, 130], person._sbp)
         self.assertEqual(120, person._dbp[-1])  # last year's sbp, not this year's
 
     def test_risk_factors_see_next_years_age(self):
         person = _build_person(age=60)
-        person.advance_risk_factors(
-            _ModelRepository({"age": lambda p: p._age[-1] + 1, "sbp": lambda p: 2 * p._age[-1]})
+        person.advance_risk_factors_and_treatments(
+            _ModelRepository({"age": lambda p: p._age[-1] + 1, "sbp": lambda p: 2 * p._age[-1]}),
+            _ModelRepository(),
         )
         self.assertEqual(122, person._sbp[-1])
 
@@ -327,20 +334,26 @@ class TestAdvanceRiskFactorsAndTreatments(unittest.TestCase):
         person = _build_person()
         self.assertEqual(130, person.get_next_risk_factor("sbp", _ModelRepository({"sbp": 130})))
 
-    def test_advance_treatments_appends_model_estimate(self):
+    def test_treatments_append_model_estimate(self):
         person = _build_person()
-        person.advance_treatments(_ModelRepository({"statin": 1}))
+        person.advance_risk_factors_and_treatments(
+            _ModelRepository(), _ModelRepository({"statin": 1})
+        )
         self.assertEqual([0, 1], person._statin)
 
-    def test_advance_treatments_keeps_the_young_untreated(self):
+    def test_treatments_keep_the_young_untreated(self):
         person = _build_person(age=DEFAULT_TREATMENT_MIN_AGE - 1, antiHypertensiveCount=2)
-        person.advance_treatments(_ModelRepository({"statin": True, "antiHypertensiveCount": 3}))
+        person.advance_risk_factors_and_treatments(
+            _ModelRepository(), _ModelRepository({"statin": True, "antiHypertensiveCount": 3})
+        )
         self.assertEqual([0, False], person._statin)
         self.assertEqual([2, 0], person._antiHypertensiveCount)
 
-    def test_advance_treatments_treats_from_min_age(self):
+    def test_treatments_treat_from_min_age(self):
         person = _build_person(age=DEFAULT_TREATMENT_MIN_AGE)
-        person.advance_treatments(_ModelRepository({"statin": True, "antiHypertensiveCount": 3}))
+        person.advance_risk_factors_and_treatments(
+            _ModelRepository(), _ModelRepository({"statin": True, "antiHypertensiveCount": 3})
+        )
         self.assertEqual([0, True], person._statin)
         self.assertEqual([0, 3], person._antiHypertensiveCount)
 

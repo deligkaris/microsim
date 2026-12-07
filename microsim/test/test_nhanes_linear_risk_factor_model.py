@@ -9,6 +9,10 @@ from microsim.risk_factors.gender import NHANESGender
 from microsim.risk_factors.smoking_status import SmokingStatus
 from microsim.risk_factors.race_ethnicity import RaceEthnicity
 
+from microsim.test.static_risk_factor_over_time_repository import (
+    StaticRiskFactorOverTimeRepository,
+)
+
 import unittest
 import pandas as pd
 
@@ -49,7 +53,9 @@ class TestNHANESLinearRiskFactorModel(unittest.TestCase):
         self._risk_model_repository = TestRiskModelRepository()
 
     def test_sbp_model(self):
-        self._test_person.advance_risk_factors(self._risk_model_repository)
+        self._test_person.advance_risk_factors_and_treatments(
+            self._risk_model_repository, StaticRiskFactorOverTimeRepository()
+        )
         expectedSBP = 75 * 1 + 140 * 0.5 + 80
         self.assertEqual(expectedSBP, self._test_person._sbp[-1])
 
@@ -84,7 +90,9 @@ class TestNHANESLinearRiskFactorModel(unittest.TestCase):
         )
         highBPPerson._afib = [False]
 
-        highBPPerson.advance_risk_factors(self._risk_model_repository)
+        highBPPerson.advance_risk_factors_and_treatments(
+            self._risk_model_repository, StaticRiskFactorOverTimeRepository()
+        )
         self.assertEqual(297, highBPPerson._sbp[-1])
 
         # TODO : write more tests — check the categorical variables and ensure

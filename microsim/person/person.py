@@ -179,11 +179,6 @@ class Person:
         }
         self._append_next_values(nextValues)
 
-    def advance_risk_factors(self, rfdRepository):
-        """Makes predictions for the risk factors 1 year to the future (treatments unchanged)."""
-        self._advance_age(rfdRepository)
-        self._append_next_values(self._get_next_risk_factors(rfdRepository))
-
     def _advance_age(self, rfdRepository):
         age = DynamicRiskFactorsType.AGE.value
         if age in self._dynamicRiskFactors:
@@ -215,11 +210,6 @@ class Person:
     # strategy
     # also, notice that dynamic risk factors and treatments are lists that get their next
     # quantity in the same way
-    def advance_treatments(self, defaultTreatmentRepository):
-        """Makes predictions for the default treatments 1 year to the future (risk factors
-        unchanged)."""
-        self._append_next_values(self._get_next_treatments(defaultTreatmentRepository))
-
     def _get_next_treatments(self, defaultTreatmentRepository):
         # nobody under DEFAULT_TREATMENT_MIN_AGE is treated, the cohort models would otherwise
         # treat them
@@ -857,7 +847,7 @@ class Person:
 
     @property
     def _diabetes(self):
-        """Read by the CV model's 'diabetes' input."""
+        """Read by the 'diabetes' input of the ASCVD model and of the cohort A1c model."""
         return self.has_diabetes()
 
     # Q: should we make GFR a dynamic risk factor or outcome or leave it as is?

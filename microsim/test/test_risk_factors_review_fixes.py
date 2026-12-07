@@ -27,7 +27,7 @@ from microsim.risk_factors.race_ethnicity import RaceEthnicity
 from microsim.risk_factors.risk_factor_bounds import RiskFactorBounds
 from microsim.risk_factors.risk_model_repository import BoundedRiskFactorModel
 from microsim.risk_factors.smoking_status import SmokingStatus
-from microsim.test.test_person_functions import _build_person
+from microsim.test.test_person_functions import _build_person, _ModelRepository
 
 
 class _Strategy:
@@ -107,8 +107,8 @@ class TestAsianRaceHandling(unittest.TestCase):
         asian = _build_person(raceEthnicity=RaceEthnicity.ASIAN)
         white._rng = np.random.default_rng(7)
         asian._rng = np.random.default_rng(7)
-        white.advance_risk_factors(repo)
-        asian.advance_risk_factors(repo)
+        white.advance_risk_factors_and_treatments(repo, _ModelRepository())
+        asian.advance_risk_factors_and_treatments(repo, _ModelRepository())
         for rf in white._dynamicRiskFactors:
             self.assertEqual(getattr(white, "_" + rf)[-1], getattr(asian, "_" + rf)[-1], rf)
 

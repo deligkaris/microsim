@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import numpy as np
 
 from microsim.risk_factors.cohort_inputs import COHORT_INPUTS
+from microsim.test.test_person_functions import _build_person
 
 
 class TestCohortInputs(unittest.TestCase):
@@ -46,12 +47,13 @@ class TestNewerCohortInputs(unittest.TestCase):
         )
 
     def test_bp_medication_inputs(self):
-        person = SimpleNamespace(_antiHypertensiveCount=[0, 1, 3, 2])
+        person = _build_person()
+        person._antiHypertensiveCount = [0, 1, 3, 2]
         self.assertEqual(1, COHORT_INPUTS["lagAnyAntiHypertensive"](person))
         self.assertEqual(0.75, COHORT_INPUTS["meanLagAnyAntiHypertensive"](person))
         self.assertEqual(1, COHORT_INPUTS["lagAntiHypertensiveExtra"](person))
         self.assertEqual(0.75, COHORT_INPUTS["meanLagAntiHypertensiveExtra"](person))
-        untreated = SimpleNamespace(_antiHypertensiveCount=[0, 0])
+        untreated = _build_person(antiHypertensiveCount=0)
         self.assertEqual(0, COHORT_INPUTS["lagAnyAntiHypertensive"](untreated))
         self.assertEqual(0, COHORT_INPUTS["lagAntiHypertensiveExtra"](untreated))
 

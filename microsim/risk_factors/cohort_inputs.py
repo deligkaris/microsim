@@ -37,11 +37,6 @@ _HISTORIES = [
 A1C_LOG_SHIFT = 4
 
 
-def _treated(person):
-    # 1 if on any BP medication last year
-    return 1 if person._antiHypertensiveCount[-1] >= 1 else 0
-
-
 def _treated_share(person):
     # share of the person's past years on any BP medication
     return np.mean(np.asarray(person._antiHypertensiveCount) >= 1)
@@ -74,7 +69,7 @@ COHORT_INPUTS = {
     # mostly at ages 56-75
     "diabetes": attr("diabetes"),
     # BP medication, two specs: on any medication; for treated people, the drugs beyond the first
-    "lagAnyAntiHypertensive": _treated,
+    "lagAnyAntiHypertensive": attr("any_antiHypertensive"),
     "meanLagAnyAntiHypertensive": _treated_share,
     "lagAntiHypertensiveExtra": _further_drugs,
     "meanLagAntiHypertensiveExtra": _mean_further_drugs,
