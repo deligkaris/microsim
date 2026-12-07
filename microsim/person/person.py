@@ -777,22 +777,6 @@ class Person:
     def _dementia(self):
         return len(self._outcomes[OutcomeType.DEMENTIA]) > 0
 
-    @property
-    def _selfReportStrokePriorToSim(self):
-        return (
-            False
-            if len(self._outcomes[OutcomeType.STROKE]) == 0
-            else self._outcomes[OutcomeType.STROKE][0][1].priorToSim
-        )
-
-    @property
-    def _selfReportMIPriorToSim(self):
-        return (
-            False
-            if len(self._outcomes[OutcomeType.MI]) == 0
-            else self._outcomes[OutcomeType.MI][0][1].priorToSim
-        )
-
     def has_stroke_prior_to_simulation(self):
         return self.has_outcome_prior_to_simulation(OutcomeType.STROKE)
 
@@ -876,6 +860,7 @@ class Person:
             gcpSlope = 0
         return gcpSlope
 
+    # flaw: not capped at MMSE_CEILING, the curve passes 30 near GCP 61 and tends to about 31.3
     def get_current_mmse(self):
         numerator = MMSE_CEILING
         denominator = (

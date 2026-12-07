@@ -978,15 +978,6 @@ class TestOutcomeShortcuts(unittest.TestCase):
         self.assertTrue(person._stroke)
         self.assertTrue(person._dementia)
 
-    def test_selfReport_priorToSim_properties(self):
-        person = _build_person()
-        self.assertFalse(person._selfReportStrokePriorToSim)
-        self.assertFalse(person._selfReportMIPriorToSim)
-        person._outcomes[OutcomeType.STROKE].append(_prior_stroke())
-        person._outcomes[OutcomeType.MI].append(_mi(60))
-        self.assertTrue(person._selfReportStrokePriorToSim)
-        self.assertFalse(person._selfReportMIPriorToSim)
-
     def test_stroke_shortcuts(self):
         person = _build_person()
         _set_waves(person, 1)

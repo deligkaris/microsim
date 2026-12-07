@@ -45,17 +45,17 @@ Person (individual agent)
 
 ### Wave / Subscript Semantics
 
-A "wave" represents one annual time-step forward. The semantics are explained in the `Person` class docstring (`person.py`, lines 24–41) and the `advance()` docstring (lines 94–99):
+A "wave" represents one annual time-step forward. Waves are numbered from 0: wave 0 is the first call to `advance()`, wave 1 the second, and so on (see the `Person` class docstring and `Person.advance` in `person.py`):
 
 - `_waveCompleted` is initialized to `-1` before the first `advance()` call.
 - After the first complete advance, `_waveCompleted` becomes `0`; after the second, `1`; and so on.
 - List-valued attributes (`_dynamicRiskFactors`, `_defaultTreatments`) use **subscript indices** that match wave numbers: subscript `[0]` is the baseline (pre-simulation) value, subscript `[1]` is the value after wave 1, etc.
 - The first call to `advance()` skips `advance_risk_factors_and_treatments` because `_waveCompleted == -1`; it proceeds directly to `advance_treatment_strategies_and_update_risk_factors` then `advance_outcomes`. This is the initialization convention for NHANES-sourced persons.
-- Outcome timing: if a person has an event during wave 1, `_outcomes[outcomeType]` contains `(age_at_subscript_1, outcome)`. The age stored with the outcome is `self._current_age` at the moment `add_outcome` is called (i.e. the age at subscript `[-1]`).
+- Outcome timing: an event during wave `w` is stored as `(age_at_subscript_w, outcome)`, the age at the start of that year. So an event in wave 0 (the first advance) carries the baseline age at subscript `[0]`, and an event in wave 1 carries the age at subscript `[1]`. The age stored is `self._current_age` at the moment `add_outcome` is called (i.e. the age at subscript `[-1]`).
 
 ### priorToSim Outcomes and age=None
 
-Outcomes that occurred before the simulation started are represented with `outcome.priorToSim == True`. In `add_outcome()` (line 237):
+Outcomes that occurred before the simulation started are represented with `outcome.priorToSim == True`. In `Person.add_outcome()`:
 
 ```python
 age = None if outcome.priorToSim else self._current_age
@@ -154,8 +154,9 @@ The two-level design exists for efficiency: dataframe-level filters avoid constr
 | `highCVLimit` | `person` | one-year CV risk < 0.00477 |
 | `noMCI` | `person` | `not person.has_mci(inSim=False)` |
 | `hasEpilepsy` | `person` | `person.has_epilepsy()` |
+| `usBornOrInUs15PlusYears` | `df` | US-born (`timeInUS` missing), or foreign-born and in the US 15+ years; used for the NHANES 2017 comparison population of the over-time validation |
 
-`get_person_filter(filterNames=["adult"])` builds a `PersonFilter` from any list of these keys (each added under its key as its filter name); an unknown key raises `ValueError`. `filterNames` defaults to `["adult"]`, so `get_person_filter()` with no arguments returns the default adult-only `PersonFilter`; pass `[]` for a `PersonFilter` with no filters.
+`get_person_filter(filterNames=None)` builds a `PersonFilter` from any list of these keys (each added under its key as its filter name); an unknown key raises `ValueError`. When `filterNames` is left out, `["adult"]` is used, so `get_person_filter()` with no arguments returns the default adult-only `PersonFilter`; pass `[]` for a `PersonFilter` with no filters.
 
 `PopulationFactory` calls `get_person_filter(["adult"])` as the default NHANES filter when `personFilters is None`. Call sites name `["adult"]` explicitly rather than relying on the default, so that what a call selects is readable without opening this factory; the bare `get_person_filter()` form appears only in the examples above, which exist to document the default itself.
 
@@ -165,9 +166,9 @@ When `personFilters` **is** supplied, `get_nhanes_people` warns that NHANES now 
 
 1. **Wave indexing starts at -1**: `_waveCompleted` is `-1` before the first `advance()` call. After the first complete wave it becomes `0`. Valid wave indices for queries are `0` through `_waveCompleted`.
 
-2. **Per-person RNG**: Each `Person` owns an independent `_rng = np.random.default_rng()` seeded from OS entropy at construction. This ensures each person gets statistically independent draws even under multiprocessing, where processes share memory but not state.
+2. **Per-person RNG**: Each `Person` owns an independent `_rng = np.random.default_rng()` seeded from OS entropy at construction. This ensures each person gets statistically independent draws including when a population is advanced by several worker processes.
 
-3. **priorToSim outcomes carry `age=None`**: The `add_outcome()` method (line 237 of `person.py`) stores `age=None` for any outcome where `outcome.priorToSim is True`. All code that consumes outcome ages must call `get_outcomes_during_simulation()` or check `outcome.priorToSim` first to avoid operating on `None` ages.
+3. **priorToSim outcomes carry `age=None`**: `Person.add_outcome()` stores `age=None` for any outcome where `outcome.priorToSim is True`. All code that consumes outcome ages must call `get_outcomes_during_simulation()` or check `outcome.priorToSim` first to avoid operating on `None` ages.
 
 4. **Static risk factors are scalars; dynamic risk factors and treatments are lists**: After `__init__`, `self._age` is a list `[baseline_age]`; `self._raceEthnicity` is a scalar enum. This asymmetry is intrinsic to the design.
 
