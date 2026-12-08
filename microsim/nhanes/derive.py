@@ -1,5 +1,4 @@
-"""Builds the variables microsim uses from the raw NHANES columns (notebook cell 8, second half,
-and cells 9 and 19)."""
+"""Builds the variables microsim uses from the raw NHANES columns."""
 
 import numpy as np
 import pandas as pd
@@ -273,8 +272,8 @@ def add_hypertension_flags(over18):
 
 
 def derive_variables(combined):
-    """All the steps above in the notebook's order. Returns the dataframe the notebook calls
-    over18 (a misleading name: it holds people of every age)."""
+    """All the steps above, in order. Returns the dataframe called over18 (a misleading name:
+    it holds people of every age)."""
     combined = correct_creatinine_1999(combined)
     combined = add_physical_activity(combined)
     combined = add_smoking_race_education(combined)

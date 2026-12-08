@@ -1,4 +1,4 @@
-"""Imputes the missing values with MICE (notebook cells 28 and 31)."""
+"""Imputes the missing values with MICE."""
 
 import numpy as np
 import pandas as pd

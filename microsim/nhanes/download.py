@@ -1,4 +1,4 @@
-"""Downloads the NHANES files from CDC (notebook cells 3, 4 and 5)."""
+"""Downloads the NHANES files from CDC."""
 
 import os
 import urllib.request
@@ -25,7 +25,7 @@ def downloadYear(year, stem):
 
 # https://wwwn.cdc.gov/Nchs/Data/Nhanes/Public/1999/DataFiles/DEMO.xpt
 def loadBaseFilesForYear(year, suffix):
-    # DIQ (diabetes questionnaire) was in this list, no variable is taken from it
+    # DIQ (diabetes questionnaire) is not in this list: no variable is taken from it
     baseFileStems = ["DEMO", "MCQ", "SMQ", "GHB", "HDL", "TCHOL", "BMX", "BPX", "TRIGLY", "BPQ"]
     baseFileStems.append("BIOPRO")
     for baseStem in baseFileStems:
@@ -59,7 +59,7 @@ def download_all():
     loadBaseFilesForYear(2015, "I")
     loadBaseFilesForYear(2017, "J")
 
-    # the notebook also downloaded the glucose files (GLU), no variable is taken from them
+    # the glucose files (GLU) are not downloaded: no variable is taken from them
 
     paqFileStems = ["PAQ", "PAQ_B", "PAQ_C", "PAQ_D", "PAQ_E", "PAQ_F", "PAQ_G", "PAQ_H"]
     paqFileStems += ["PAQ_I", "PAQ_J"]

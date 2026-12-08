@@ -1,5 +1,4 @@
-"""Rebuilds the NHANES dataframe from the CDC files (the steps of the notebook, in its order;
-the export is notebook cell 51). Run with: poetry run build-nhanes"""
+"""Rebuilds the NHANES dataframe from the CDC files. Run with: poetry run build-nhanes"""
 
 import argparse
 import datetime

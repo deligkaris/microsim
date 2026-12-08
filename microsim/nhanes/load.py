@@ -1,4 +1,4 @@
-"""Loads the downloaded files of every cycle into one dataframe (notebook cell 8, first half)."""
+"""Loads the downloaded files of every cycle into one dataframe."""
 
 import os
 
