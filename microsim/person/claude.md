@@ -154,7 +154,6 @@ The two-level design exists for efficiency: dataframe-level filters avoid constr
 | `highCVLimit` | `person` | one-year CV risk < 0.00477 |
 | `noMCI` | `person` | `not person.has_mci(inSim=False)` |
 | `hasEpilepsy` | `person` | `person.has_epilepsy()` |
-| `usBornOrInUs15PlusYears` | `df` | US-born (`timeInUS` missing), or foreign-born and in the US 15+ years; used for the NHANES 2017 comparison population of the over-time validation |
 
 `get_person_filter(filterNames=None)` builds a `PersonFilter` from any list of these keys (each added under its key as its filter name); an unknown key raises `ValueError`. When `filterNames` is left out, `["adult"]` is used, so `get_person_filter()` with no arguments returns the default adult-only `PersonFilter`; pass `[]` for a `PersonFilter` with no filters.
 

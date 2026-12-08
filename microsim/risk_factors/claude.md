@@ -99,6 +99,32 @@ SD is the year-to-year noise, drawn every year (`draw_residual=True` in
 | BP medication | two specs | pairs starting 2000 or later, last SBP and DBP in both: `anyAntiHypertensive` (on/off, age categories) and `antiHypertensiveExtra` (treated people take 1 + a rounded count) |
 | Alcohol | two specs | `anyAlcohol`: regular drinker (1+ drinks a week), on/off; `alcoholAmount`: the amount for regular drinkers, log scale, never below 1. Its last value is the amount the last time the person was a regular drinker, with a `newDrinker` term for first-time drinkers. A person who is not a regular drinker is recorded as 0 |
 
+**Equations.** `y` is the risk factor on the model's scale (the value, its log, or `log(A1c - 4)`).
+
+1. One year: `y(t+1) = rho * y(t) + (1 - rho) * target(t) + noise`, noise normal with SD `sigma`.
+   `rho` is the share of a person's distance from their target that remains after one year.
+2. The target is the value the person is pulled toward:
+   `target = b0 + bMean * (own history mean) + age term + bGender * gender + race term + smoking term`
+   (terms differ by model, see the table). It changes every year with age and the history mean.
+3. What the spec file holds: the coefficient on the own last value is `rho`; every other coefficient
+   is its target coefficient multiplied by `(1 - rho)`; the residual SD is `sigma`. So microsim only
+   sums coefficient x input and adds a noise draw.
+4. Fit, over a gap of n years between two visits (n yearly steps in a row):
+   `y(t+n) = rho^n * y(t) + (1 - rho^n) * target + accumulated noise`.
+   One `rho` is fit to all visit pairs, each with its own n. Age advances year by year inside the
+   target; the other terms are held at the first visit. The residual variance by gap is fit as
+   `A * (1 - rho^(2n)) + B`, and the one-year SD is `sigma = sqrt(A * (1 - rho^2) + B)`.
+5. On/off models (probit): `P(on next year) = Phi(a + b * (on this year))`, with `a` the sum of the
+   other terms and `Phi` the standard normal distribution function. Over a gap, with `p(0)` the
+   observed state (0 or 1): `p(k) = p(k-1) * Phi(a(k) + b) + (1 - p(k-1)) * Phi(a(k))`, and `p(n)` is
+   compared with the state at the second visit. The spec stores the intercept + 0.5 and SD 1;
+   microsim turns the person on when `score + N(0, 1) > 0.5`.
+
+Example, BMI: `rho` = 0.947, so 85% of the distance from the target remains after 3 years and 58%
+after 10; the history mean has weight 0.92 in the target (0.049 in the spec, after `(1 - rho)`).
+The alcohol amount uses form 1 to 4; the count of further BP drugs is chained over the gap like 5,
+on microsim's rounding rule.
+
 **Validation, and what is still off.** NHANES 1999 adults advanced 18 years against NHANES 2017
 (`Validation.nhanes_over_time_by_group()` in `validation.py` prints the comparison by age group, sex,
 race, and sex by age group, and marks the cells that are off):

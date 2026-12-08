@@ -113,6 +113,31 @@ class TestGroupTable(unittest.TestCase):
             self.assertIn("more than 0.25 NHANES", Validation._off_rule())
 
 
+class TestOverTimeYears(unittest.TestCase):
+    def test_years_between_survey_years(self):
+        self.assertEqual(18, Validation._over_time_years(1999, 2017))
+        self.assertEqual(10, Validation._over_time_years(2007, 2017))
+
+    def test_other_years_are_refused(self):
+        for start, end in [(2000, 2017), (1999, 2018), (2017, 1999), (2007, 2007)]:
+            with self.assertRaises(ValueError):
+                Validation._over_time_years(start, end)
+
+    def test_shorter_spans_add_a_younger_age_group(self):
+        labels = [label for label, _ in Validation._over_time_groups(lowAge=28)["by age group"]]
+        self.assertEqual(["all", "28-35", "36-45", "46-55", "56-65", "66-75", "76+"], labels)
+
+    def test_time_in_us_filter(self):
+        # bands: 3 = 5-<10 years, 4 = 10-<15, 5 = 15-<20; NaN = US-born; 77 = refused
+        def kept(nYears):
+            keep = Validation._in_us_since(nYears)
+            return [bool(keep({"timeInUS": band})) for band in (np.nan, 3, 4, 5, 9, 77)]
+
+        self.assertEqual([True, False, False, True, True, False], kept(18))
+        self.assertEqual([True, False, True, True, True, False], kept(10))
+        self.assertEqual([True, True, True, True, True, False], kept(6))
+
+
 class TestOverTimeByGroupRuns(unittest.TestCase):
     def test_small_run(self):
         out = io.StringIO()
@@ -124,6 +149,18 @@ class TestOverTimeByGroupRuns(unittest.TestCase):
         self.assertIn("WOMEN BY AGE GROUP", out.getvalue())
         allSbp = _cell(table, "all", "sbp")
         self.assertTrue(90 < allSbp["simulated"] < 160 and 90 < allSbp["nhanes"] < 160)
+
+    def test_small_run_from_other_years(self):
+        out = io.StringIO()
+        with mock.patch.object(Validation, "overTimePopSize", 300):
+            with contextlib.redirect_stdout(out):
+                table = Validation.nhanes_over_time_by_group(
+                    nWorkers=1, startYear=2011, endYear=2013
+                )
+        self.assertEqual((7 + 2 + 3 + 12) * 16, len(table))
+        self.assertIn("BY GROUP, 2011 TO 2013", out.getvalue())
+        self.assertIn("alive after 2 years; NHANES 2013", out.getvalue())
+        self.assertIn("20-35", out.getvalue())
 
 
 if __name__ == "__main__":

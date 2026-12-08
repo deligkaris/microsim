@@ -233,8 +233,9 @@ class Validation:
         return frame
 
     @staticmethod
-    def _over_time_groups():
-        """Returns {table title: [(group label, selector)]}; a selector picks a frame's rows."""
+    def _over_time_groups(lowAge=36):
+        """Returns {table title: [(group label, selector)]}; a selector picks a frame's rows.
+        lowAge: the youngest age compared; below 36 it adds one younger age group."""
 
         def ages(low, high):
             return lambda d: (d["age"] >= low) & (d["age"] < high)
@@ -247,7 +248,7 @@ class Validation:
 
         ageGroups = [
             (Validation._age_group_label(low, high), ages(low, high))
-            for low, high in Validation._OVER_TIME_AGE_GROUPS
+            for low, high in [(lowAge, 36)] * (lowAge < 36) + Validation._OVER_TIME_AGE_GROUPS
         ]
         sexes = [(sex, among("gender", v)) for sex, v in Validation._OVER_TIME_SEXES.items()]
         races = [(race, among("race", v)) for race, v in Validation._OVER_TIME_RACES.items()]
@@ -348,10 +349,13 @@ class Validation:
         )
 
     @staticmethod
-    def nhanes_over_time_by_group(pop=None, nhanesPop=None, nWorkers=5, distributions=False):
-        """The over time validation by group: people alive after the 18 years against the NHANES
-        2017 comparison population, by age group, by sex, by race, and by sex and age group.
-        pop, nhanesPop: the populations of nhanes_over_time_pops; made here when not given.
+    def nhanes_over_time_by_group(
+        pop=None, nhanesPop=None, nWorkers=5, distributions=False, startYear=1999, endYear=2017
+    ):
+        """The over time validation by group: people alive at endYear against the NHANES endYear
+        comparison population, by age group, by sex, by race, and by sex and age group.
+        pop, nhanesPop: the populations of nhanes_over_time_pops for the same startYear and
+        endYear; made here when not given.
         Each cell shows the simulated and the NHANES mean (shares in %). A cell is marked * (off)
         when the mean differs by more than overTimeMeanTolerance NHANES standard deviations
         (overTimeShareTolerance for shares), or the simulated SD is outside overTimeSpreadRange
@@ -359,22 +363,53 @@ class Validation:
         comparison population.
         Returns the table as a dataframe, one row per variable and group (see _group_table)."""
         if pop is None or nhanesPop is None:
-            pop, nhanesPop = Validation.nhanes_over_time_pops(nWorkers, distributions)
+            pop, nhanesPop = Validation.nhanes_over_time_pops(
+                nWorkers, distributions, startYear, endYear
+            )
+        nYears = Validation._over_time_years(startYear, endYear)
         sim = Validation._over_time_frame(pop._people, -1)
         nhanes = Validation._over_time_frame(nhanesPop._people, 0)
-        table = Validation._group_table(sim, nhanes, Validation._over_time_groups())
-        print("\nVALIDATION OF VASCULAR RISK FACTORS OVER TIME BY GROUP")
-        print(f"simulated: {len(sim)} people alive after 18 years; NHANES 2017: {len(nhanes)}")
+        groups = Validation._over_time_groups(lowAge=18 + nYears)
+        table = Validation._group_table(sim, nhanes, groups)
+        print(
+            f"\nVALIDATION OF VASCULAR RISK FACTORS OVER TIME BY GROUP, {startYear} TO {endYear}"
+        )
+        print(
+            f"simulated: {len(sim)} people alive after {nYears} years; "
+            f"NHANES {endYear}: {len(nhanes)}"
+        )
         for title in dict.fromkeys(table["table"]):
             Validation._print_group_table(title, table[table["table"] == title])
         return table
 
     @staticmethod
-    def nhanes_over_time_pops(nWorkers=5, distributions=False):
-        """Returns (pop, nhanesPop), the two populations of the over time validation: NHANES 1999
-        adults without a history of stroke or MI advanced 18 years, and the NHANES 2017 comparison
-        population (ages 36+, US-born or 15+ years in the US). See nhanes_over_time."""
-        nYears = 18
+    def _over_time_years(startYear, endYear):
+        """The years between two NHANES survey years (1999, 2001, ..., 2017)."""
+        surveyYears = range(1999, 2018, 2)
+        if startYear not in surveyYears or endYear not in surveyYears or endYear <= startYear:
+            raise ValueError(
+                f"startYear and endYear must be NHANES survey years ({surveyYears[0]}, "
+                f"{surveyYears[1]}, ..., {surveyYears[-1]}) with startYear before endYear."
+            )
+        return endYear - startYear
+
+    @staticmethod
+    def _in_us_since(nYears):
+        """A dataframe filter: US-born, or in the US long enough to have been there nYears ago.
+        timeInUS is NHANES DMDYRSUS, bands asked only of the foreign-born (77/99 = refused/don't
+        know); it is NaN for the US-born, who must be kept explicitly. The band holding nYears
+        and the longer ones are kept, so for 18 years: 15-<20 years and up."""
+        bandStarts = [0, 1, 5, 10, 15, 20, 30, 40, 50]  # first year of bands 1 to 9
+        lowestBand = max(band for band, start in enumerate(bandStarts, 1) if start <= nYears)
+        return lambda x: pd.isna(x["timeInUS"]) or (lowestBand <= x["timeInUS"] <= 9)
+
+    @staticmethod
+    def nhanes_over_time_pops(nWorkers=5, distributions=False, startYear=1999, endYear=2017):
+        """Returns (pop, nhanesPop), the two populations of the over time validation: NHANES
+        startYear adults without a history of stroke or MI advanced to endYear, and the NHANES
+        endYear comparison population (ages the advanced adults can reach, US-born or in the US
+        since about startYear). Default: 1999 to 2017, ages 36+. See nhanes_over_time."""
+        nYears = Validation._over_time_years(startYear, endYear)
         popSize = Validation.overTimePopSize
         # like the Burke2024 cohort, the advanced population excludes people with a history of
         # stroke or MI; a person-level filter, since the seeded priorToSim outcomes only exist on
@@ -390,28 +425,38 @@ class Validation:
         )
         pop = PopulationFactory.get_nhanes_population(
             n=popSize,
-            year=1999,
+            year=startYear,
             personFilters=pfSim,
             nhanesWeights=True,
             distributions=distributions,
         )
         pop.advance_parallel(nYears, None, nWorkers)
-        # the comparison population is restricted to people who were plausibly in the US in 1999
-        # (the advanced cohort cannot gain post-1999 immigrants) and to ages the cohort can reach
-        pf = PersonFilterFactory.get_person_filter(["usBornOrInUs15PlusYears"])
+        # the comparison population is restricted to people who were plausibly in the US at
+        # startYear (the advanced cohort cannot gain later immigrants) and to ages the cohort can
+        # reach
+        pf = PersonFilterFactory.get_person_filter([])
+        pf.add_filter(
+            filterType="df", filterName="inUsSince", filterFunction=Validation._in_us_since(nYears)
+        )
         pf.add_filter(
             filterType="df",
             filterName="lowAge",
-            filterFunction=lambda x: x[DynamicRiskFactorsType.AGE.value] >= 36,
+            filterFunction=lambda x: x[DynamicRiskFactorsType.AGE.value] >= 18 + nYears,
         )
         nhanesPop = PopulationFactory.get_nhanes_population(
-            n=popSize, year=2017, personFilters=pf, nhanesWeights=True, distributions=distributions
+            n=popSize,
+            year=endYear,
+            personFilters=pf,
+            nhanesWeights=True,
+            distributions=distributions,
         )
         return pop, nhanesPop
 
     @staticmethod
-    def nhanes_over_time(nWorkers=5, path=None, distributions=False):
+    def nhanes_over_time(nWorkers=5, path=None, distributions=False, startYear=1999, endYear=2017):
         """Performs the over time validation of a population against the NHANES sample.
+        startYear, endYear: NHANES survey years (1999, 2001, ..., 2017); the text below describes
+        the default, 1999 to 2017.
         The advanced 1999 population excludes people with a history of stroke or MI, like the
         Burke2024 cohort; the immigration/age filters apply only to the NHANES 2017 comparison
         population.
@@ -429,9 +474,11 @@ class Validation:
         last-wave distribution summary of the advanced population and of the NHANES comparison
         population, the standardized CV rates and the dementia incidence, for
         print_over_time_with_burke2024, and the table of nhanes_over_time_by_group."""
-        pop, nhanesPop = Validation.nhanes_over_time_pops(nWorkers, distributions)
+        pop, nhanesPop = Validation.nhanes_over_time_pops(
+            nWorkers, distributions, startYear, endYear
+        )
 
-        print("\nVALIDATION OF VASCULAR RISK FACTORS OVER TIME")
+        print(f"\nVALIDATION OF VASCULAR RISK FACTORS OVER TIME, {startYear} TO {endYear}")
         pop.plot_vascular_rfs_last_wave(nhanesPop, path=path)
         pop.print_lastyear_summary_comparison(nhanesPop)
         print("\nVALIDATION OF CV EVENT INCIDENCE AND MORTALITY")
@@ -440,7 +487,9 @@ class Validation:
         print("\nVALIDATION OF DEMENTIA INCIDENCE")
         dementiaIncidence = pop.get_outcome_incidence(OutcomeType.DEMENTIA)
         pop.print_outcome_incidence(outcomeType=OutcomeType.DEMENTIA, summary=dementiaIncidence)
-        byGroup = Validation.nhanes_over_time_by_group(pop, nhanesPop)
+        byGroup = Validation.nhanes_over_time_by_group(
+            pop, nhanesPop, startYear=startYear, endYear=endYear
+        )
         return {
             "byGroup": byGroup,
             "simSummary": pop.get_summary_at_index(-1),

@@ -177,6 +177,9 @@ with NHANES 2017. `Validation.nhanes_over_time_by_group()` prints the same compa
 race, and sex by age group; a cell is marked `*` when its mean or spread is off (the rule is printed
 with each table; tolerances are `Validation.overTimeMeanTolerance`, `overTimeShareTolerance`,
 `overTimeSpreadRange`). `nhanes_over_time` calls it on the populations it already has.
+Both take `startYear` and `endYear` (NHANES survey years, 1999 to 2017 in steps of 2; default 1999 and
+2017), for example `Validation.nhanes_over_time_by_group(startYear=2007, endYear=2017)`. The comparison
+population starts at age 18 + the years simulated, with a younger age group added when that is below 36.
 
 **For clinical trial simulations with multiple arms and statistical comparisons, see `microsim/trials/claude.md`**
 
