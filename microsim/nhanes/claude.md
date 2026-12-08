@@ -1,7 +1,8 @@
 # NHANES Dataframe Build
 
-Downloads the NHANES files from CDC and rebuilds the dataframe microsim reads,
-`data/fullyImputedDataset.dta`. Nothing stored outside the repo is needed.
+Downloads the NHANES files from CDC and builds the dataframe microsim reads,
+`data/fullyImputedDataset.dta`: one row per NHANES participant, all ages, survey cycles 1999-2000
+to 2017-2018 (101,316 rows), with no missing value in any risk factor or treatment.
 
 ## Run
 
@@ -10,39 +11,66 @@ poetry run build-nhanes            # writes microsim/nhanes/built/fullyImputedDa
 poetry run build-nhanes --install  # also replaces microsim/data/fullyImputedDataset.dta
 ```
 
-- Raw CDC files go to `microsim/nhanes/raw/<cycle>/` and are kept, so a second run downloads nothing.
+- The first run downloads about 300 MB into `microsim/nhanes/raw/<cycle>/`; later runs reuse the files.
+  A build takes about 1.5 minutes.
 - `raw/` and `built/` are ignored by git.
-- Cycles: 1999-2000 to 2017-2018. People of every age are kept.
+- The same code and raw files always give the same file, byte for byte (fixed imputation seed
+  `impute.SEED`, fixed time stamp in the Stata file).
 
-## Where the code comes from
+## The steps
 
-The code is the notebook `buildNHANESImputedDataset-updated2026.ipynb`, moved here and organized: one
-file per section of the notebook, each section a function, the notebook's names kept.
+`build.build()` runs them in this order.
 
-| File | Notebook cells | Content |
+| Step | File | What it does |
 |---|---|---|
-| `download.py` | 3, 4, 5 | `downloadYear`, the lists of CDC file names per cycle, the drug class table |
-| `load.py` | 8, first half | `loadYear` (demographics file + every other file of the cycle merged by `SEQN`), `convertMedsToMedSummaryFiles` (medication rows to one row per person), the CDC code to column name table |
-| `derive.py` | 8, second half; 9; 19 | physical activity, smoking status, mean SBP/DBP, drinks per week, the 1999-2000 creatinine correction, the fixed values for people under 20 |
-| `impute.py` | 28, 31 | MICE imputation, the notebook's formulas, 20 cycles |
-| `build.py` | 51 | the export, and `build()`, which runs the steps in order |
+| 1. Download | `download.py` | `download_all` fetches the CDC files of every cycle; `get_drug_datafile` fetches the CDC drug table and flags BP drugs and statins |
+| 2. Load | `load.py` | `load_all_years` merges each cycle's files by participant (`SEQN`), renames the CDC codes, stacks the cycles |
+| 3. Derive | `derive.py` | `derive_variables` turns the raw answers into the variables microsim uses |
+| 4. Impute | `impute.py` | `impute` fills every missing value |
+| 5. Export | `build.py` | `export` restores the columns that must not be imputed, drops the helper columns, writes the file |
 
-## Differences from the notebook
+### 1. Download
+- Files per cycle: demographics, medical conditions, smoking, alcohol, physical activity, blood pressure
+  (measurements and questionnaire), body measures, A1c, lipids, metabolic panel (creatinine), urine
+  albumin, prescription drugs. CDC changed the lab file names in 2005; both sets are listed.
+- A file already in `raw/` is not downloaded again. A partial download never gets the final name.
 
-1. Folders are created by the code; paths are inside `microsim/nhanes/`.
-2. Downloads use the standard library (the notebook used the `wget` package).
-3. The 1999-2003 labs come from CDC's own files (`LAB13`, `LAB13AM`, `LAB10` and the B and C versions).
-   The build stops if a lab has no measured value in a survey year.
-4. No mortality: the linked mortality files are not used and the file has no `diedBy2015` /
-   `diedBy2011` columns.
-5. The glucose and diabetes questionnaire files are not downloaded; no variable was taken from them.
-6. The imputation has a fixed seed (`impute.SEED`) and the file is written with a fixed time stamp, so
-   every build gives the same file, byte for byte.
-7. Eight columns that are used by the imputation but never read by microsim are not exported
-   (`build.COLUMNS_NOT_EXPORTED`). The notebook's side files are not written.
-8. People who answered "no prescription drugs" get 0 BP drugs and no statin. The notebook left them
-   missing, so the imputation put about 10% of these adults on a BP drug and 8% on a statin. Still
-   imputed: people who did not answer, or who answered yes with a drug NHANES could not identify.
+### 2. Load
+- `loadYear` starts from the demographics file and left-merges every other file of the cycle, so
+  everyone in the demographics file is kept.
+- CDC variable names that changed between cycles are mapped to one name (`alternateNames`); a variable
+  a cycle does not have becomes a missing column.
+- Medication (`convertMedsToMedSummaryFiles`): the prescription file has one row per drug. It is
+  joined to the drug table and summed to one row per person: number of BP drugs, statin.
+  - answered "no prescription drugs": 0 BP drugs, no statin
+  - did not answer, or answered yes with a drug NHANES could not identify: missing, imputed in step 4
+- The build stops if a lab (lipids, A1c, creatinine) has no measured value in some survey year.
+
+### 3. Derive
+- `serumCreatinine`: 1999-2000 values corrected with CDC's formula (1.013 x value + 0.147).
+- `anyPhysicalActivity`: 1 if any moderate or vigorous activity, or walking/bicycling, is reported.
+- `smokingStatus`: 2 current, 1 former (100+ cigarettes, not smoking now), 0 never.
+- `education`: refused, don't know and missing become category 4 (the most common).
+- `meanSBP`, `meanDBP`: mean of the up to 4 readings. A mean DBP under 40 becomes missing.
+- `alcoholPerWeek`: drinks on a drinking day x drinking days per week. Never-drinkers and people who
+  did not drink in the past year get 0; refused / don't know become missing.
+- People under 20 get fixed values: less than high school, never smoker, 0 drinks, active.
+  (Their treatments are set to none later, by `PopulationFactory.get_nhanesDf`.)
+
+### 4. Impute
+- Method: chained equations (statsmodels `MICEData`), 20 cycles, one linear formula per variable with
+  all the other variables as predictors.
+- Imputed: A1c, HDL, LDL, triglycerides, total cholesterol, BMI, waist, weight, SBP, DBP, physical
+  activity, alcohol, creatinine, urine albumin, number of BP drugs, statin.
+- LDL and triglycerides are left out of each other's formulas (they are missing together).
+- The BP drug formula also uses self-reported hypertension, self-reported BP medication and whether
+  BP is above 140/90.
+
+### 5. Export
+- `timeInUS` is not imputed: missing means born in the US.
+- Race, smoking status, education and the self-reported stroke and MI ages are taken as derived, not
+  from the imputation.
+- Columns used only inside the build are dropped (`build.COLUMNS_NOT_EXPORTED`).
 
 ## Columns of the file
 
@@ -51,7 +79,8 @@ file per section of the notebook, each section a function, the notebook's names 
 `tot_chol`, `bmi`, `waist`, `serumCreatinine`, `alcoholPerWeek`, `anyPhysicalActivity`,
 `antiHypertensive` (number of BP drugs), `statin`, `selfReportStrokeAge`, `selfReportMIAge`.
 
-`person/person_factory.py` (`microsimToNhanes`) maps these names to microsim's.
+`person/person_factory.py` (`microsimToNhanes`) maps these names to microsim's. The file has nothing
+on mortality.
 
 ## Tests
 
