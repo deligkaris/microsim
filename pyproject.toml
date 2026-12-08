@@ -24,6 +24,7 @@ ruff = "^0.16.9"
 test = "scripts.test:main"
 lint = "scripts.lint:main"
 format = "scripts.format:main"
+build-nhanes = "microsim.nhanes.build:main"
 
 [tool.ruff]
 line-length = 99

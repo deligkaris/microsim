@@ -48,8 +48,7 @@ class Burke2024:
         "BMI, kg/m2 (mean)": 31.0,
         "SBP, mm Hg (mean)": 133.4,
         "DBP, mm Hg (mean)": 71.6,
-        # copying error: duplicates statin use; not the paper's anti-hypertensive value
-        "anti-hypertensive use (%)": 41.0,
+        "anti-hypertensive use (%)": None,  # value not yet taken from the paper
         "statin use (%)": 41.0,
     }
 
@@ -79,6 +78,17 @@ class Burke2024:
     treatmentEffects = {
         "stroke RR, 1 BP medication added": 0.79,
         "MI RR, 1 BP medication added": 0.87,
+    }
+
+
+class Kantor2015:
+    """Kantor et al., "Trends in Prescription Drug Use Among Adults in the United States From
+    1999-2012", JAMA 314(17):1818-1831 (2015), Table 2: survey-weighted NHANES 2007-2008, drugs
+    taken in the prior 30 days, adults 20 and over."""
+
+    baseline2007 = {
+        "anti-hypertensive use (%)": 26.0,
+        "statin use (%)": 15.0,
     }
 
 
@@ -565,7 +575,7 @@ class Validation:
         it next to the value this run obtained.
         columns: the headers of the columns of this run, one per value of a row
         rows: (quantity, published value, [values of this run]); a published value given as a
-              (low, high) tuple is one the paper publishes as a range
+              (low, high) tuple is one the paper publishes as a range, None prints as -
         fmt: the format of every number of the section"""
         print(f"\n{title}")
         print("-" * len(title))
@@ -573,11 +583,12 @@ class Validation:
             f"{'quantity':<44}{'published':>14}" + "".join([f"{column:>14}" for column in columns])
         )
         for quantity, published, values in rows:
-            publishedString = (
-                f"{fmt.format(published[0])}-{fmt.format(published[1])}"
-                if type(published) is tuple
-                else fmt.format(published)
-            )
+            if published is None:
+                publishedString = "-"
+            elif type(published) is tuple:
+                publishedString = f"{fmt.format(published[0])}-{fmt.format(published[1])}"
+            else:
+                publishedString = fmt.format(published)
             print(
                 f"{quantity:<44}{publishedString:>14}"
                 + "".join([f"{fmt.format(value):>14}" for value in values])
@@ -585,12 +596,18 @@ class Validation:
 
     @staticmethod
     def print_baseline_pop_with_burke2024(results):
-        """Prints the baseline populations next to the published NHANES estimates of Table 2.
+        """Prints the baseline populations next to the published NHANES estimates of Table 2,
+        and the 2007 treatment shares next to Kantor2015.
         results: what nhanes_baseline_pop returns."""
         for title, published, metrics in [
             (
                 "Baseline population (Table 2, published NHANES 2007-2010)",
                 Burke2024.baseline2007,
+                results["2007"],
+            ),
+            (
+                "Baseline population, treatments (Kantor 2015, NHANES 2007-2008, ages 20+)",
+                Kantor2015.baseline2007,
                 results["2007"],
             ),
             (

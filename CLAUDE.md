@@ -47,6 +47,7 @@ The codebase is organized into functional directories:
 - `trials/`: Trial framework (orchestration, analysis, outcome assessment) - See `microsim/trials/claude.md` for detailed documentation
 - `test/`: Unit tests with fixtures and helpers - See `microsim/test/claude.md` for test guidelines
 - `data/`: NHANES and Kaiser datasets, model specifications
+- `nhanes/`: Downloads the NHANES files from CDC and rebuilds `data/fullyImputedDataset.dta` (`poetry run build-nhanes`) - See `microsim/nhanes/claude.md`
 
 ### Core Design Pattern: Repository + Factory
 
@@ -180,6 +181,9 @@ with each table; tolerances are `Validation.overTimeMeanTolerance`, `overTimeSha
 Both take `startYear` and `endYear` (NHANES survey years, 1999 to 2017 in steps of 2; default 1999 and
 2017), for example `Validation.nhanes_over_time_by_group(startYear=2007, endYear=2017)`. The comparison
 population starts at age 18 + the years simulated, with a younger age group added when that is below 36.
+`Validation.nhanes_baseline_pop()` builds the 2007 and the 2013 hypertension populations;
+`print_baseline_pop_with_burke2024` prints them next to `Burke2024` and, for the 2007 statin and BP drug
+shares, `Kantor2015`.
 
 **For clinical trial simulations with multiple arms and statistical comparisons, see `microsim/trials/claude.md`**
 

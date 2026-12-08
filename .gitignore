@@ -191,3 +191,7 @@ microsim/.DS_Store
 # machine-local config + runtime state (keep a shared settings.json committable)
 .claude/*
 !.claude/settings.json
+
+# NHANES rebuild: raw CDC files and the rebuilt dataframe
+microsim/nhanes/raw/
+microsim/nhanes/built/
