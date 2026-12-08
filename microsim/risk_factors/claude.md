@@ -79,6 +79,9 @@ Risk factor model parameters (regression coefficients, intercepts, variance) are
 
 These JSON specifications are loaded by the model repositories and used to parameterize the statistical models.
 
+The cohort specs are fit by `microsim/cohort/` (`poetry run build-cohort-models --data <folder>`, private
+data), see `microsim/cohort/claude.md`.
+
 **Cohort specs are one-year steps**, fit on the pooled cohorts only (NHANES is used only to validate;
 no calendar time, no level adjustment to NHANES). Base form:
 `next year = own last value + own history mean + age + gender + race + smoking + noise`. The residual

@@ -195,3 +195,4 @@ microsim/.DS_Store
 # NHANES rebuild: raw CDC files and the rebuilt dataframe
 microsim/nhanes/raw/
 microsim/nhanes/built/
+microsim/cohort/built/

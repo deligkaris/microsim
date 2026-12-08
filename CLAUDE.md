@@ -48,6 +48,7 @@ The codebase is organized into functional directories:
 - `test/`: Unit tests with fixtures and helpers - See `microsim/test/claude.md` for test guidelines
 - `data/`: NHANES and Kaiser datasets, model specifications
 - `nhanes/`: Downloads the NHANES files from CDC and rebuilds `data/fullyImputedDataset.dta` (`poetry run build-nhanes`) - See `microsim/nhanes/claude.md`
+- `cohort/`: Fits the cohort risk factor models (`data/*CohortModelSpec.json`) from the private cohort files (`poetry run build-cohort-models --data <folder>`) - See `microsim/cohort/claude.md`
 
 ### Core Design Pattern: Repository + Factory
 

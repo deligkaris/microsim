@@ -25,6 +25,7 @@ test = "scripts.test:main"
 lint = "scripts.lint:main"
 format = "scripts.format:main"
 build-nhanes = "microsim.nhanes.build:main"
+build-cohort-models = "microsim.cohort.build:main"
 
 [tool.ruff]
 line-length = 99

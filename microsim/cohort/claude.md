@@ -1,0 +1,95 @@
+# Cohort Models Build
+
+Fits the 16 cohort models microsim uses (`data/*CohortModelSpec.json`) from two files of pooled
+cohort data: ARIC, CARDIA, CHS, FOS, MESA and NOMAS, one row per person and visit.
+
+**The data is private.** `combinedCohort.dta` and `meds.dta` are never in the repo; the code reads
+them from a folder given on the command line. Nothing from them may enter the repo: no file, no path,
+no participant-level value. Tests use made-up tables. Checks return grouped summaries only.
+
+## Run
+
+```bash
+poetry run build-cohort-models --data <folder>                     # writes microsim/cohort/built/
+poetry run build-cohort-models --data <folder> --checks            # also the checks, see below
+poetry run build-cohort-models --data <folder> --checks-only raw   # only the checks of the untouched files
+poetry run build-cohort-models --data <folder> --checks-only       # checks up to the corrected data, no fit
+poetry run build-cohort-models --data <folder> --install           # also copies the specs to microsim/data
+```
+
+- `built/` (specs, and the check plots) is ignored by git.
+- The imputation has a fixed seed (`impute.SEED`), so the same files give the same models.
+- The two AFib models are not fit here.
+
+## The steps
+
+`build.build()` runs them in this order.
+
+| Step | File | What it does |
+|---|---|---|
+| 1. Load | `load.py` | reads the two files, attaches the drugs recorded at each visit, reconciles them with the yes/no treatment answers |
+| 2. Correct | `corrections.py` | one function per data issue; then the limits and the table with microsim's names |
+| 3. Impute | `impute.py` | MICE, 20 cycles |
+| 4. Prepare | `prepare.py` | measured-or-imputed flags, last value and history mean columns |
+| 5. Fit | `fit.py`, `models.py` | the fit functions; the settings and fits of the 16 models |
+| 6. Export | `build.py` | one spec file per model |
+
+### 1. Load
+- Drugs are matched to visits on person, days since the first visit and visit number.
+- Untreated by the yes/no answer and no class recorded: 0 BP drugs. Says treated but no class
+  recorded: unknown (imputed, then raised to at least 1).
+- CARDIA's drug classes are incomplete: its statin comes from the yes/no cholesterol drug answer.
+
+### 2. Correct
+The reason and the sources of each correction are in the function's docstring.
+
+| Issue | Function | Correction |
+|---|---|---|
+| BP instrument, ARIC and CARDIA | `correct_random_zero_aric_cardia` | 20 mmHg subtracted from all readings of the early years |
+| BP instrument, CHS | `correct_chs_first_sbp` | SBP readings 1 and 2 of years 0-1 brought to the corrected average |
+| FOS exam 9 | `fill_fos_exam9_sbp` | the visit average stands in for the missing SBP readings |
+| BP averages | `recompute_bp_averages` | recomputed from the readings; DBP readings under 30 dropped |
+| FOS gender map | `reverse_fos_gender` | male / female reversed |
+| Creatinine, ARIC | `correct_aric_creatinine` | published recalibration by visit |
+| Creatinine, FOS | `estimate_fos_creatinine_shifts`, `apply_fos_creatinine_shifts` | shifts for exams 2, 5, 7 estimated against CARDIA and MESA |
+| Creatinine, CHS | `correct_chs_creatinine` | small shifts at visits 2 and 5 |
+| Smoking status | `fill_smoking_status` | blanks filled from the person's other visits |
+| Empty rows | `drop_rows_without_measurements` | rows with no measured risk factor dropped |
+| Limits | `apply_limits_and_ages` | implausible values become missing; ages 18-110 kept |
+| Alcohol units | `convert_alcohol_units` | ARIC grams and CARDIA mL converted to drinks per week |
+
+### 3. Impute
+- Study enters as dummies; triglycerides, glucose, A1c and creatinine on the log scale.
+- A variable with fewer than 50 measured rows in a study gets no shift for that study.
+
+### 5. Fit
+- The yearly form and its equations: `risk_factors/claude.md`.
+- Only pairs of visits where the risk factor was measured at both ends, 0.25 to 10 years apart,
+  rounded to whole yearly steps.
+- The study is a fixed effect, averaged out when the model is exported.
+- `models.fit_models` holds the choices per model (scale, age categories, long gaps only, pairs from
+  2000, the two-part BP medication and alcohol models).
+- `fit.GENDER_AGE`, `fit.AGE_BANDS` and `fit.WITH_BP_TERMS` are module switches the fits set and reset.
+
+## Checks
+
+Every check in `checks.py` takes a table and returns a summary table (or saves a plot), so the same
+check runs at any stage. With `--checks`:
+
+| Point | Data | What runs |
+|---|---|---|
+| 1. Raw | the two files joined by visit, no value changed | the whole set |
+| 2. Each correction | right before and right after it | that correction's own check |
+| 3. Corrected | after all corrections | the whole set, next to point 1 |
+| 4. Imputed | after the imputation | the cohort-table checks next to point 3, and the imputation checks |
+
+- The whole set: `visit_table_checks` (medication, BP by study and visit, CHS and FOS readings, FOS
+  sex counts, sex differences in the labs, creatinine by visit, smoking) and `cohort_table_checks`
+  (alcohol by study, far-out values, risk factors by age).
+- Plots go to `built/checks/<point>/`.
+- The visit-table checks cannot run on the imputed table (other columns); the output says so.
+
+## Tests
+
+`test/test_cohort_build.py`: the fit functions recover known parameters from simulated yearly data
+seen at mixed gaps; the join and each correction on a few made-up rows. No cohort data.
