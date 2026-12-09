@@ -67,6 +67,7 @@ def fit_models(imputedData):
     p = buildPairs(currentData, "a1c")
 
     def shiftLog(y):
+        """log(A1c - 4), with values under 4.05 read as 4.05."""
         return np.log(np.clip(y, A1C_SHIFT + 0.05, None) - A1C_SHIFT)
 
     currentSpecs["a1c"] = fitARCategories(

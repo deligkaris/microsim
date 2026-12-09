@@ -1,3 +1,5 @@
+import os
+
 import numpy as np
 import pandas as pd
 
@@ -751,6 +753,17 @@ class Validation:
             "overTime": overTimeResults,
             "treatmentEffects": treatmentEffectsResults,
         }
+
+    @staticmethod
+    def cohort_data(dataDir):
+        """Prints the checks of the cohort data behind the cohort models (cohort/checks.py): the
+        files as read, each correction before and after, the corrected data, and the imputation.
+        dataDir is the folder holding the private cohort files. Fits nothing and writes no model;
+        the plots go to cohort/built/checks/. Takes about 5 minutes (the imputation)."""
+        # imported here: the cohort checks switch matplotlib to a backend that only saves files
+        from microsim.cohort.build import build
+
+        build(os.path.expanduser(dataDir), checksOnly="imputed")
 
     @staticmethod
     def nhanes_prevalence_by_age(outcomeType=OutcomeType.STROKE, popSize=100000, year=2017):

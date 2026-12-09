@@ -3,7 +3,8 @@
 import numpy as np
 
 
-def pastMean(df, col):  # mean of this person's lagged values up to this row; no future visits
+def pastMean(df, col):
+    """Mean of this person's values of col up to this row; no future visits."""
     return df.groupby("id")[col].expanding().mean().reset_index(level=0, drop=True)
 
 

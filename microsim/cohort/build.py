@@ -21,10 +21,13 @@ BUILT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "built")
 
 
 def spec_file_name(name):
+    """File name of a model's spec, as microsim reads it from data/."""
     return f"{name}CohortModelSpec.json"
 
 
 def _plot_folder(point):
+    """The folder for the plots of one check point (raw, corrected, imputed); created if
+    missing."""
     folder = os.path.join(BUILT_DIR, "checks", point)
     os.makedirs(folder, exist_ok=True)
     return folder
@@ -43,6 +46,7 @@ def _around(checks, title, check, correction, table):
     table or {name: table}."""
 
     def named(result):
+        """A check's result as {name: table}."""
         return result if isinstance(result, dict) else {"check": result}
 
     before = named(check(table)) if checks else None
@@ -56,7 +60,7 @@ def _around(checks, title, check, correction, table):
 
 def build(dataDir, folder=None, checks=False, checksOnly=None):
     """Runs the steps in order and writes one spec file per model to folder (default: the built
-    folder). Returns {model name: spec}, or None when stopped by checksOnly ('raw' or
+    folder). Returns {model name: spec}, or None when stopped by checksOnly ('raw',
     'corrected'). checks prints the check tables and saves the plots."""
     if folder is None:
         folder = BUILT_DIR
@@ -75,6 +79,7 @@ def build(dataDir, folder=None, checks=False, checksOnly=None):
 
     # point 2: each correction, with its own check before and after
     def bp(t):
+        """Mean SBP and DBP by study, by visit and by years since the first visit."""
         return {
             f"{col} by {by}": K.bp_by_study(t, col, by)
             for col in ("dbp", "sbp")
@@ -82,9 +87,11 @@ def build(dataDir, folder=None, checks=False, checksOnly=None):
         }
 
     def medication(t):
+        """The medication check, by study and for ARIC and CARDIA by visit."""
         return dict(zip(("by study", "ARIC, CARDIA by visit"), K.medication_by_study(t)))
 
     def fosGender(t):
+        """FOS people by sex, and the women minus men differences in the labs by study."""
         return {"FOS people": K.fos_gender_counts(t), "women minus men": K.sex_gap_in_labs(t)}
 
     completeCohort = _around(
@@ -155,7 +162,7 @@ def build(dataDir, folder=None, checks=False, checksOnly=None):
             {rename[k]: v for k, v in raw.items()},
             labels=("raw", "corrected"),
         )
-    if checksOnly is not None:
+    if checksOnly == "corrected":
         return None
 
     imputation = impute(cohort, completeCohort, verbose=checks)
@@ -171,6 +178,8 @@ def build(dataDir, folder=None, checks=False, checksOnly=None):
         )
         K.show("IMPUTED, next to CORRECTED", imputed, corrected, labels=("corrected", "imputed"))
         K.show("IMPUTATION", K.imputation_checks(imputation, imputedData, folder4))
+    if checksOnly == "imputed":
+        return None
 
     currentSpecs = fit_models(imputedData)
     os.makedirs(folder, exist_ok=True)
@@ -178,6 +187,7 @@ def build(dataDir, folder=None, checks=False, checksOnly=None):
         RegressionModel(**spec).write_json(os.path.join(folder, spec_file_name(name)))
 
     def lastValue(c):
+        """Name of the own last value coefficient of a spec."""
         return [k for k in c if k.startswith(("lag", "logLag", "shiftLogLag"))][0]
 
     print(
@@ -199,6 +209,7 @@ def build(dataDir, folder=None, checks=False, checksOnly=None):
 
 
 def main():
+    """The build-cohort-models command."""
     parser = argparse.ArgumentParser(description="Fit the cohort models from the cohort files.")
     parser.add_argument(
         "--data", required=True, help="folder holding combinedCohort.dta and meds.dta"
@@ -213,7 +224,7 @@ def main():
         "--checks-only",
         nargs="?",
         const="corrected",
-        choices=["raw", "corrected"],
+        choices=["raw", "corrected", "imputed"],
         help="run the checks up to this point and stop, without fitting (default: corrected)",
     )
     parser.add_argument(

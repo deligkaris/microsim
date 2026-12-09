@@ -14,6 +14,7 @@ poetry run build-cohort-models --data <folder>                     # writes micr
 poetry run build-cohort-models --data <folder> --checks            # also the checks, see below
 poetry run build-cohort-models --data <folder> --checks-only raw   # only the checks of the untouched files
 poetry run build-cohort-models --data <folder> --checks-only       # checks up to the corrected data, no fit
+poetry run build-cohort-models --data <folder> --checks-only imputed   # every check, no fit
 poetry run build-cohort-models --data <folder> --install           # also copies the specs to microsim/data
 ```
 
@@ -72,6 +73,9 @@ The reason and the sources of each correction are in the function's docstring.
 - `fit.GENDER_AGE`, `fit.AGE_BANDS` and `fit.WITH_BP_TERMS` are module switches the fits set and reset.
 
 ## Checks
+
+`Validation.cohort_data(<folder>)` (`validation.py`) runs every check and fits nothing; it is the same as
+`--checks-only imputed`.
 
 Every check in `checks.py` takes a table and returns a summary table (or saves a plot), so the same
 check runs at any stage. With `--checks`:

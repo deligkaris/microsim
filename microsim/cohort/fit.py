@@ -34,14 +34,17 @@ GENDER_AGE = False  # set per model in the fit loop
 
 
 def cap(s):
+    """s with its first letter in upper case."""
     return s[0].upper() + s[1:]
 
 
-def lagName(v):  # coefficient name of v's last value
+def lagName(v):
+    """Coefficient name of v's last value."""
     return "logLag" + cap(v) if v in LOGGED else "lag" + cap(v)
 
 
-def meanName(v):  # coefficient name of v's history mean
+def meanName(v):
+    """Coefficient name of v's history mean."""
     return "mean" + cap(lagName(v))
 
 
@@ -73,10 +76,13 @@ def _baseStaticDesign(p, v):
 
 
 def _lineAgeTerms(age, knots):
+    """Age as a straight line, plus one column per knot for the change of slope after it."""
     return np.column_stack([age] + [np.clip(age - k, 0, None) for k in knots])
 
 
 def ageNames(knots):
+    """Coefficient names of the age columns of _lineAgeTerms, with the x gender ones when
+    GENDER_AGE is on."""
     names = ["age"] + [f"after{k}Age" for k in knots]
     return names + [k + "#gender" for k in names] if GENDER_AGE else names
 
@@ -104,7 +110,9 @@ def fitAR(p, v, knots=(), verbose=True, meanAtOne=False):
         zNames = [k for k in zNames if k != meanName(v)]
     names = zNames + ageNames(knots)
 
-    def solve(rho, w):  # for a given rho everything else is weighted least squares
+    def solve(rho, w):
+        """For a given rho everything else is weighted least squares. Returns (coefficients,
+        residuals, design matrix)."""
         X = np.column_stack([(1 - rho**n)[:, None] * Z, agePath(p, rho, knots)])
         r = y1 - rho**n * y0 - (1 - rho**n) * ownMean * meanAtOne
         sw = np.sqrt(w)
@@ -112,6 +120,7 @@ def fitAR(p, v, knots=(), verbose=True, meanAtOne=False):
         return beta, r - X @ beta, X
 
     def fit(w):
+        """The rho that minimises the weighted sum of squared residuals."""
         return minimize_scalar(
             lambda rho: np.sum(w * solve(rho, w)[1] ** 2),
             bounds=(0.001, 0.999),
@@ -119,7 +128,8 @@ def fitAR(p, v, knots=(), verbose=True, meanAtOne=False):
             options={"xatol": 1e-4},
         ).x
 
-    def variance(rho, e):  # residual variance by gap: A*(1 - rho^2n) + B
+    def variance(rho, e):
+        """Residual variance by gap, A*(1 - rho^2n) + B. Returns (A, B)."""
         return nnls(np.column_stack([1 - rho ** (2 * n), np.ones(len(n))]), e**2)[0]
 
     w = np.ones(len(p))
@@ -192,6 +202,7 @@ def fitProbitChain(p, v, knots=(), verbose=True):
     groups = [(k, np.flatnonzero(n == k)) for k in np.unique(n)]
 
     def negLogLik(theta):
+        """Minus the mean log likelihood of the end states, and its gradient."""
         total, grad = 0.0, np.zeros(len(theta))
         for k, i in groups:
             prob, G = y0[i].copy(), np.zeros((len(i), len(theta)))
@@ -267,6 +278,7 @@ def fitCountChain(p, v, knots=(), top=5, verbose=True, sumToOne=False, start=Non
     cuts = np.concatenate([[-np.inf], states[:-1] + 0.5, [np.inf]])  # rounding boundaries
 
     def negLogLik(theta):
+        """Minus the mean log likelihood of the end counts, and its gradient."""
         coef, b, s = theta[:-2], theta[-2], np.exp(theta[-1])
         total, grad = 0.0, np.zeros(len(theta))
         for k, i in groups:
@@ -346,6 +358,8 @@ def fitCountChain(p, v, knots=(), top=5, verbose=True, sumToOne=False, start=Non
 
 
 def countToSpec(fit, v):
+    """The count fit in the spec's form, at the average study; the residual SD is the noise of the
+    rounded draw."""
     b = fit["beta"]
     co = {k: float(x) for k, x in b.items() if not k.startswith("study_")}
     co["Intercept"] += sum(fit["studyShare"][s] * b[s] for s in fit["studyNames"])
@@ -432,6 +446,8 @@ def addStartColumnsCurrent(d):
 
 
 def ageTerms(age, knots):
+    """The age columns of a fit: a straight line with knots, or one column per category when
+    AGE_BANDS is set."""
     if AGE_BANDS is None:
         return _lineAgeTerms(age, knots)
     # 50 + 20 * indicator: the fits above work with (ageTerms - 50) / 20, which is then
@@ -442,6 +458,8 @@ def ageTerms(age, knots):
 
 
 def staticDesign(p, v):
+    """The terms that stay fixed over the gap, with the last SBP and DBP (log) added when
+    WITH_BP_TERMS is on. Returns matrix, names, and the study dummy names."""
     Z, zNames, studyNames = _baseStaticDesign(p, v)
     # values at the start visit, held over the gap; placed before the study columns
     if WITH_BP_TERMS:
@@ -454,6 +472,7 @@ def staticDesign(p, v):
 
 
 def asSpec(co, sd):
+    """Coefficients and a noise SD in the layout of a spec file."""
     return {
         "coefficients": co,
         "coefficient_standard_errors": {k: float("nan") for k in co},
@@ -463,9 +482,11 @@ def asSpec(co, sd):
 
 
 def fitARCategories(p, y0, y1, lastName, extra, bands={}, byGender=False):
-    # yearly step y_k = rho*y_(k-1) + (1-rho)*target + noise through gaps of n steps
-    # (unweighted), with age in categories (or no age term)
-    # extra: further fixed terms of the target, e.g. the own history mean or the diabetes flag
+    """Yearly step y_k = rho*y_(k-1) + (1-rho)*target + noise through gaps of n steps (unweighted),
+    with age in categories (bands), or no age term. y0, y1: the values at the two visits;
+    lastName: name of the own last value coefficient; extra: further fixed terms of the target,
+    e.g. the own history mean or the diabetes flag; byGender: the categories also enter
+    multiplied by gender. Returns the spec, at the average study."""
     n, a0, step, sex = (
         p.n.to_numpy(),
         p.age.to_numpy(float),
@@ -487,6 +508,7 @@ def fitARCategories(p, y0, y1, lastName, extra, bands={}, byGender=False):
     ageNamesHere = list(bands) + ([k + "#gender" for k in bands] if byGender else [])
 
     def solve(rho):
+        """Least squares for a given rho. Returns (coefficients, residuals)."""
         # the age categories as the yearly chain accumulates them
         path = np.zeros((len(p), len(bands)))
         for k in range(1, n.max() + 1):
@@ -516,7 +538,8 @@ def fitARCategories(p, y0, y1, lastName, extra, bands={}, byGender=False):
 
 
 def fitProbitCategories(p, v, bands):
-    # the on/off yearly chain above with age in categories; exported at the average study
+    """The on/off yearly chain of fitProbitChain with age in categories (bands). Returns the spec,
+    at the average study."""
     global AGE_BANDS
     AGE_BANDS = bands
     # the knot list only sets the number of age columns
@@ -547,8 +570,8 @@ REGULAR_DRINKER = 1.0
 
 
 def fitARStraightAge(p, y0, y1, lastName, extra):
-    # as fitARCategories (unweighted yearly step through gaps of n steps) with age as a
-    # straight line
+    """As fitARCategories (unweighted yearly step through gaps of n steps) with age as a straight
+    line. Returns the spec, at the average study."""
     n, a0, step = p.n.to_numpy(), p.age.to_numpy(float), (p.gap / p.n).to_numpy(float)
     cols = {"Intercept": np.ones(len(p))}
     for lev in ["1", "2"]:
@@ -564,6 +587,7 @@ def fitARStraightAge(p, y0, y1, lastName, extra):
     Z, names = np.column_stack(list(cols.values())), list(cols)
 
     def solve(rho):
+        """Least squares for a given rho. Returns (coefficients, residuals)."""
         path = np.zeros(len(p))  # age as the yearly chain accumulates it
         for k in range(1, n.max() + 1):
             live = n >= k

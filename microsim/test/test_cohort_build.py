@@ -1,11 +1,14 @@
+import os
 import tempfile
 import unittest
+from unittest import mock
 
 import numpy as np
 import pandas as pd
 from scipy.stats import norm
 
 from microsim.cohort import checks, corrections, fit, load
+from microsim.validation import Validation
 
 
 def _people(n, rng):
@@ -162,6 +165,18 @@ class TestLoad(unittest.TestCase):
         # no cholesterol drug -> no statin; CARDIA takes the yes/no answer
         self.assertEqual([0, 1, 0, 1], [t.statin[0], t.statin[2], t.statin[3], t.statin[4]])
         self.assertTrue(np.isnan(t.statin[1]))  # not CARDIA: the yes/no answer is not used
+
+
+class TestValidationEntry(unittest.TestCase):
+    def test_cohort_data_stops_clearly_without_the_files(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaisesRegex(FileNotFoundError, "not found"):
+                Validation.cohort_data(folder)
+
+    def test_cohort_data_runs_every_check_and_no_fit(self):
+        with mock.patch("microsim.cohort.build.build") as build:
+            Validation.cohort_data("~/somewhere")
+        build.assert_called_once_with(os.path.expanduser("~/somewhere"), checksOnly="imputed")
 
 
 class TestCorrections(unittest.TestCase):

@@ -176,6 +176,7 @@ def visit_table_checks(completeCohort):
 
 
 def _with_age(cohort):
+    """The table with an age column (base age + years since the first visit) if it has none."""
     if "age" in cohort:
         return cohort
     return cohort.assign(age=cohort.baseAge + cohort.daysfromvisit1 / 365)
@@ -263,6 +264,8 @@ def riskFactorPanels(df, path, observed=None, vars=RF, binW=2, minN=200):
     before the imputation when df is the imputed one)."""
 
     def prep(x):
+        """Sorted table, its people, and per visit: years since the previous visit, the age bin of
+        the midpoint, the age bin."""
         x = _with_age(x).sort_values(["id", "age"]).copy()
         if "smokingStatus" in x:
             x["currentSmoker"] = (
@@ -279,7 +282,8 @@ def riskFactorPanels(df, path, observed=None, vars=RF, binW=2, minN=200):
             x.age // binW * binW + binW / 2,
         )
 
-    def stats(x, by):  # mean, quartiles, SE for bins with enough rows
+    def stats(x, by):
+        """Mean, quartiles and SE of x by bin, for bins with at least minN rows."""
         grp = x.dropna().groupby(by.loc[x.dropna().index])
         t = grp.agg(["mean", "sem", "size"]).join(grp.quantile([0.25, 0.75]).unstack())
         return t[t["size"] >= minN]

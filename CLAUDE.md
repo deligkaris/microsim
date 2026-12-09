@@ -185,6 +185,8 @@ population starts at age 18 + the years simulated, with a younger age group adde
 `Validation.nhanes_baseline_pop()` builds the 2007 and the 2013 hypertension populations;
 `print_baseline_pop_with_burke2024` prints them next to `Burke2024` and, for the 2007 statin and BP drug
 shares, `Kantor2015`.
+`Validation.cohort_data(<folder of the private cohort files>)` prints the checks of the cohort data behind
+the cohort models (corrections before and after, imputation); see `microsim/cohort/claude.md`.
 
 **For clinical trial simulations with multiple arms and statistical comparisons, see `microsim/trials/claude.md`**
 

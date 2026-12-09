@@ -96,7 +96,8 @@ def impute(cohort, completeCohort, verbose=False):
     miceData[logCols] = np.log(miceData[logCols])  # impute skewed variables on the log scale
     imputedCohort = mice.MICEData(miceData)
 
-    def rhs(var, drop):  # all other columns except var and the dummies in drop
+    def rhs(var, drop):
+        """Formula with all other columns except var and the dummies in drop."""
         return " + ".join(c for c in miceData.columns if c != var and c not in drop)
 
     for var in miceData.columns[miceData.isna().any()]:

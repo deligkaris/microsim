@@ -128,6 +128,7 @@ def estimate_fos_creatinine_shifts(completeCohort):
 
 
 def apply_fos_creatinine_shifts(completeCohort, fosShift):
+    """Adds the estimated shift of each exam, {exam: shift}, to the FOS creatinine values."""
     fos = completeCohort.studyname == "b'fos'"
     shift = completeCohort.visitno.map(fosShift)
     rows = fos & shift.notna()
@@ -161,7 +162,8 @@ def fill_smoking_status(completeCohort, verbose=False):
     now' answers and their status at other visits. The rule of each line is in its comment.
     verbose prints the blank rows left after each step, total and by study."""
 
-    def blanks(step):  # blank smoking status so far, total and by study
+    def blanks(step):
+        """Blank smoking status so far, total and by study; printed when verbose."""
         n = s.isna().groupby(c.studyname.str.strip("b'")).sum()
         if verbose:
             print(f"{step:<22} {n.sum():>6,}  " + "  ".join(f"{k} {v:,}" for k, v in n.items()))
