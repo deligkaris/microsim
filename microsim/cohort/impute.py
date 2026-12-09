@@ -8,7 +8,12 @@ SEED = 20261201  # fixed seed, so a rerun gives the same imputed values and the 
 
 
 def impute(cohort, completeCohort, verbose=False):
-    """cohort: the table from corrections.to_cohort_table; completeCohort: the visit table it
+    """Missing values are filled with chained equations (MICE, 20 cycles): each variable with
+    missing values is predicted from all the others. The study enters as dummies; triglycerides,
+    glucose, A1c and creatinine are imputed on the log scale; a variable with fewer than 50
+    measured rows in a study gets no shift for that study. The seed is fixed.
+
+    cohort: the table from corrections.to_cohort_table; completeCohort: the visit table it
     was made from (for the 'on BP medication' answer). Returns a dict with
       imputedCohort  the MICE data after 20 cycles (imputedCohort.data is the filled table)
       cohort         the table that went in, before the imputation (sorted, with age)

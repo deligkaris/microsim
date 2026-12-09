@@ -104,6 +104,7 @@ def estimate_fos_creatinine_shifts(completeCohort):
     """FOS has a similar issue but no published shifts. The offset of each exam is estimated as
     FOS minus CARDIA/MESA (white, same 5-year age band and sex), averaged over bands weighted by
     FOS counts. Exams 8 and 9 should come out near 0 (already IDMS-like).
+
     Returns (offsets by exam, the shifts to apply to exams 2, 5 and 7)."""
     cr = completeCohort[completeCohort.creatin.notna() & (completeCohort.racebpcog == 2)].copy()
     cr["band"] = ((cr.age0 + cr.daysfromvisit1 / 365) // 5) * 5
@@ -159,8 +160,12 @@ def smoking_blanks(completeCohort):
 
 def fill_smoking_status(completeCohort, verbose=False):
     """Fills missing smoking status (0 never, 1 former, 2 current) from the person's 'smokes
-    now' answers and their status at other visits. The rule of each line is in its comment.
-    verbose prints the blank rows left after each step, total and by study."""
+    now' answers and their status at other visits: smokes now -> current; smoked before, not
+    now -> former; says never at a later visit and never smoked -> never; the same status
+    before and after a blank -> that status.
+
+    The rule of each line is in its comment. verbose prints the blank rows left after each
+    step, total and by study."""
 
     def blanks(step):
         """Blank smoking status so far, total and by study; printed when verbose."""

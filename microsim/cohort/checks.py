@@ -4,6 +4,11 @@ takes a table and returns a summary, so the same check runs before and after a c
 Two table formats: the visit table (completeCohort, the cohort files' own column names) and the
 cohort table (corrections.to_cohort_table, microsim's names; the imputed table has them too)."""
 
+import base64
+import html
+import inspect
+import textwrap
+
 import matplotlib
 
 matplotlib.use("Agg")  # the plots are saved, not shown
@@ -62,7 +67,7 @@ def chs_reading_gap(completeCohort, kind="sbp"):
     return pd.DataFrame(
         {
             "visits": g.size(),
-            "mean " + kind + "avg": g[kind + "avg"].mean(),
+            "mean " + kind + "avg": g[kind + "avg"].mean().astype(float),
             "mean of readings 1, 2": g.readings.mean(),
             "mean gap": g.gap.mean(),
         }
@@ -147,6 +152,38 @@ def dummies_lose_unknown_smoking():
 
 
 STUDIES = ["aric", "cardia", "chs", "fos", "mesa", "nomas"]
+
+
+def data_overview(completeCohort):
+    """People and visits in the visit table, by study and in total."""
+    study = completeCohort.studyname.str.strip("b'")
+    t = pd.DataFrame(
+        {
+            "people": completeCohort.groupby(study).newid.nunique(),
+            "visits": completeCohort.groupby(study).size(),
+        }
+    )
+    t.loc["all"] = [completeCohort.newid.nunique(), len(completeCohort)]
+    return t
+
+
+def bp_by_visit(completeCohort, studies):
+    """Mean SBP and DBP by visit for the given studies, one block of columns per study."""
+    d = completeCohort[completeCohort.studyname.isin([f"b'{s}'" for s in studies])]
+    t = d.groupby([d.studyname.str.strip("b'"), "visitcounter"])[["sbp", "dbp"]].mean()
+    return t.unstack(0).swaplevel(axis=1).sort_index(axis=1).dropna(how="all").round(0)
+
+
+def bp_average_by_study(completeCohort):
+    """Mean of the visit averages (sbpavg, dbpavg) by study."""
+    study = completeCohort.studyname.str.strip("b'")
+    return completeCohort.groupby(study)[["sbpavg", "dbpavg"]].mean().astype(float).round(1)
+
+
+def side_by_side(before, after, labels=("before", "after")):
+    """Two tables with the same layout as one, under a block of columns each. A row present on
+    one side only is blank on the other."""
+    return pd.concat({labels[0]: before, labels[1]: after}, axis=1)
 
 
 def visit_table_checks(completeCohort):
@@ -355,7 +392,7 @@ def imputation_checks(imputation, imputedData, plotFolder):
     cohort, miceData = imputation["cohort"], imputation["miceData"]
     imputedCohort, studyMap = imputation["imputedCohort"], imputation["studyMap"]
     out = {}
-    study = cohort["id"].map(studyMap.set_index("id").studyname).str.strip("b'")
+    study = cohort["id"].map(studyMap.set_index("id").studyname).str.strip("b'").rename("study")
     for v in ["trig", "ldl", "a1c"]:
         imp = miceData[v].isna()
         out[f"{v}: observed and imputed means by study"] = pd.DataFrame(
@@ -382,14 +419,12 @@ def imputation_checks(imputation, imputedData, plotFolder):
     ]
     cols = ["mean", "1%", "50%", "99%"]
     q = [0.01, 0.5, 0.99]
-    out["before and after the imputation"] = pd.concat(
-        {
-            "before": cohort[num].describe(percentiles=q).T[cols],
-            "after": imputedCohort.data[num].describe(percentiles=q).T[cols],
-        }
-    )
+    out["distribution before and after the imputation"] = side_by_side(
+        cohort[num].describe(percentiles=q).T[cols],
+        imputedCohort.data[num].describe(percentiles=q).T[cols],
+    ).round(2)
     out["shares before the imputation"] = (
-        cohort[["anyPhysicalActivity", "statin", "afib"]].mean().round(3)
+        cohort[["anyPhysicalActivity", "statin", "afib"]].mean().round(3).rename("share")
     )
     # NaN = to be imputed
     out["smoking status before the imputation"] = cohort.smokingStatus.value_counts(
@@ -413,17 +448,81 @@ def imputation_checks(imputation, imputedData, plotFolder):
     return out
 
 
-def show(title, results, other=None, labels=("before", "after")):
-    """Prints {check: table}; with other, each check of the two sets one after the other."""
-    print(f"\n{'=' * 8} {title} {'=' * 8}")
-    for name, table in results.items():
-        print(f"\n--- {name}")
-        if other is None:
-            print(table.to_string() if hasattr(table, "to_string") else table)
-            continue
-        for label, t in zip(labels, (other.get(name), table)):
-            print(f"[{label}]")
-            if t is None:
-                print("not available at this stage")
-            else:
-                print(t.to_string() if hasattr(t, "to_string") else t)
+# --- the report ---
+
+_STYLE = """
+body{font-family:-apple-system,Helvetica,Arial,sans-serif;max-width:1100px;margin:2em auto;
+padding:0 1em;color:#222;line-height:1.45}
+h1{font-size:1.6em}
+h2{font-size:1.25em;margin-top:2.2em;border-top:1px solid #ccc;padding-top:.8em}
+p.cap{font-weight:600;margin:1.2em 0 .3em}
+table{border-collapse:collapse;font-size:.85em}
+th,td{border:1px solid #ddd;padding:2px 8px;text-align:right}
+th{background:#f4f4f4}
+pre{background:#f7f7f7;padding:.6em;font-size:.85em;overflow-x:auto}
+img{max-width:100%}
+div.scroll{overflow-x:auto}
+"""
+
+
+class Report:
+    """The checks as a story: sections, each with an explanation, tables, notes and plots. Every
+    part is printed as text when added; write_html saves the whole as one self-contained page."""
+
+    def __init__(self, title):
+        self._parts = [("h1", title)]
+        print(f"\n{title}\n{'=' * len(title)}")
+
+    def section(self, title, why=None):
+        """Starts a section. why: its explanation, e.g. the docstring of the correction."""
+        self._parts.append(("h2", title))
+        print(f"\n\n{title}\n{'-' * len(title)}")
+        if why:
+            why = inspect.cleandoc(why)
+            self._parts.append(("why", why))
+            print("\n".join(textwrap.fill(line, 99) for line in why.split("\n")))
+
+    def table(self, caption, table):
+        """Adds a table (or a Series) under a caption."""
+        if isinstance(table, pd.Series):
+            table = table.to_frame()
+        self._parts.append(("table", caption, table))
+        print("\n" + textwrap.fill(caption, 99))
+        print(table.to_string(na_rep=""))
+
+    def note(self, text):
+        """Adds a line or block of plain text; nothing when empty."""
+        text = text.strip("\n")
+        if text.strip():
+            self._parts.append(("note", text))
+            print(f"\n{text}")
+
+    def plot(self, caption, path):
+        """Adds a saved plot under a caption."""
+        self._parts.append(("plot", caption, path))
+        print(f"\n{caption}: {path}")
+
+    def write_html(self, path):
+        """Saves the report as one page, the plots embedded."""
+        out = ["<!doctype html><html><head><meta charset='utf-8'>"]
+        out.append(f"<style>{_STYLE}</style></head><body>")
+        for part in self._parts:
+            kind = part[0]
+            if kind in ("h1", "h2"):
+                out.append(f"<{kind}>{html.escape(part[1])}</{kind}>")
+            elif kind == "why":
+                out.append(f"<p class='why'>{html.escape(part[1])}</p>")
+            elif kind == "note":
+                out.append(f"<pre>{html.escape(part[1])}</pre>")
+            elif kind == "table":
+                out.append(f"<p class='cap'>{html.escape(part[1])}</p>")
+                out.append(f"<div class='scroll'>{part[2].to_html(na_rep='', border=0)}</div>")
+            elif kind == "plot":
+                with open(part[2], "rb") as image:
+                    data = base64.b64encode(image.read()).decode()
+                out.append(f"<p class='cap'>{html.escape(part[1])}</p>")
+                out.append(f"<img src='data:image/png;base64,{data}'>")
+        out.append("</body></html>")
+        with open(path, "w") as file:
+            file.write("\n".join(out))
+        print(f"\nreport: {path}")

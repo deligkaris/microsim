@@ -1,3 +1,5 @@
+import contextlib
+import io
 import os
 import tempfile
 import unittest
@@ -176,7 +178,12 @@ class TestValidationEntry(unittest.TestCase):
     def test_cohort_data_runs_every_check_and_no_fit(self):
         with mock.patch("microsim.cohort.build.build") as build:
             Validation.cohort_data("~/somewhere")
-        build.assert_called_once_with(os.path.expanduser("~/somewhere"), checksOnly="imputed")
+        build.assert_called_once_with(
+            os.path.expanduser("~/somewhere"), checksOnly="imputed", allChecks=False
+        )
+        with mock.patch("microsim.cohort.build.build") as build:
+            Validation.cohort_data("~/somewhere", allChecks=True)
+        self.assertTrue(build.call_args.kwargs["allChecks"])
 
 
 class TestCorrections(unittest.TestCase):
@@ -263,6 +270,42 @@ class TestCorrections(unittest.TestCase):
         self.assertEqual(2, len(t))  # the 16 year old visit is dropped
         self.assertTrue(np.isnan(t.bmi[1]) and np.isnan(t.creatin[1]))
         self.assertEqual(50.0, t.cholhdl[1])
+
+
+class TestReport(unittest.TestCase):
+    def test_before_and_after_are_side_by_side(self):
+        before = pd.DataFrame({"n": [5, 6]}, index=["a", "b"])
+        after = pd.DataFrame({"n": [5]}, index=["a"])  # the correction dropped row b
+        both = checks.side_by_side(before, after)
+        self.assertEqual([("before", "n"), ("after", "n")], both.columns.tolist())
+        self.assertEqual(5, both.loc["a", ("after", "n")])
+        self.assertTrue(np.isnan(both.loc["b", ("after", "n")]))
+        counts = checks.side_by_side(pd.Series({"men": 2}), pd.Series({"men": 3}))
+        self.assertEqual([2, 3], counts.loc["men"].tolist())
+
+    def test_report_prints_each_part_and_writes_one_page(self):
+        with tempfile.TemporaryDirectory() as folder:
+            plot = os.path.join(folder, "plot.png")
+            fig, ax = checks.plt.subplots()
+            ax.plot([0, 1], [0, 1])
+            fig.savefig(plot)
+            checks.plt.close(fig)
+            printed = io.StringIO()
+            with contextlib.redirect_stdout(printed):
+                report = checks.Report("Checks")
+                report.section("FOS gender map", "    The coding is reversed.\n    Second line.")
+                report.table("people by sex", pd.DataFrame({"before": [1], "after": [2]}))
+                report.note("enrolled: 3")
+                report.note("")  # nothing printed for an empty note
+                report.plot("by age", plot)
+                report.write_html(os.path.join(folder, "report.html"))
+            page = open(os.path.join(folder, "report.html")).read()
+        text = printed.getvalue()
+        for part in ["FOS gender map", "The coding is reversed.", "people by sex", "enrolled: 3"]:
+            self.assertIn(part, text)
+            self.assertIn(part, page)
+        self.assertIn("<table", page)
+        self.assertIn("data:image/png;base64,", page)  # the plot is inside the page
 
 
 class TestChecks(unittest.TestCase):

@@ -12,6 +12,7 @@ no participant-level value. Tests use made-up tables. Checks return grouped summ
 ```bash
 poetry run build-cohort-models --data <folder>                     # writes microsim/cohort/built/
 poetry run build-cohort-models --data <folder> --checks            # also the checks, see below
+poetry run build-cohort-models --data <folder> --checks --all-checks   # also every check, raw next to corrected
 poetry run build-cohort-models --data <folder> --checks-only raw   # only the checks of the untouched files
 poetry run build-cohort-models --data <folder> --checks-only       # checks up to the corrected data, no fit
 poetry run build-cohort-models --data <folder> --checks-only imputed   # every check, no fit
@@ -28,7 +29,7 @@ poetry run build-cohort-models --data <folder> --install           # also copies
 
 | Step | File | What it does |
 |---|---|---|
-| 1. Load | `load.py` | reads the two files, attaches the drugs recorded at each visit, reconciles them with the yes/no treatment answers |
+| 1. Load | `load.py` | reads the two files, attaches the drugs recorded at each visit, makes the drug classes and the yes/no treatment answers agree |
 | 2. Correct | `corrections.py` | one function per data issue; then the limits and the table with microsim's names |
 | 3. Impute | `impute.py` | MICE, 20 cycles |
 | 4. Prepare | `prepare.py` | measured-or-imputed flags, last value and history mean columns |
@@ -74,24 +75,20 @@ The reason and the sources of each correction are in the function's docstring.
 
 ## Checks
 
-`Validation.cohort_data(<folder>)` (`validation.py`) runs every check and fits nothing; it is the same as
-`--checks-only imputed`.
+`--checks` tells the story of the data work in order, as text and as one page with the plots,
+`built/checks/report.html`. `Validation.cohort_data(<folder>)` (`validation.py`) does the same and fits
+nothing; it equals `--checks-only imputed`.
 
-Every check in `checks.py` takes a table and returns a summary table (or saves a plot), so the same
-check runs at any stage. With `--checks`:
-
-| Point | Data | What runs |
-|---|---|---|
-| 1. Raw | the two files joined by visit, no value changed | the whole set |
-| 2. Each correction | right before and right after it | that correction's own check |
-| 3. Corrected | after all corrections | the whole set, next to point 1 |
-| 4. Imputed | after the imputation | the cohort-table checks next to point 3, and the imputation checks |
-
-- The whole set: `visit_table_checks` (medication, BP by study and visit, CHS and FOS readings, FOS
-  sex counts, sex differences in the labs, creatinine by visit, smoking) and `cohort_table_checks`
-  (alcohol by study, far-out values, risk factors by age).
-- Plots go to `built/checks/<point>/`.
-- The visit-table checks cannot run on the imputed table (other columns); the output says so.
+- One section per step: the data, each correction, the far-out values, the imputation.
+- A section has the step's explanation (the first paragraph of the docstring of the function that makes
+  the correction, so it is written once), then its check **before and after side by side**
+  (`checks.side_by_side`), then what the step printed.
+- `--all-checks` (`allChecks=True`) adds every check of the raw data next to the corrected data
+  (`visit_table_checks`, `cohort_table_checks`).
+- `--checks-only raw` prints the data overview and every check of the untouched files (seconds);
+  `--checks-only` stops after the corrections; `--checks-only imputed` after the imputation.
+- Every check in `checks.py` takes a table and returns a summary table (or saves a plot), never
+  individual rows. `checks.Report` prints each part and writes the page.
 
 ## Tests
 

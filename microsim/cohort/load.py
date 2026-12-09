@@ -74,7 +74,15 @@ def join_medication(completeCohort, medsCohort):
 
 
 def clean_medication(completeCohort):
-    """Reconciles the drug classes with the yes/no treatment answers (htntx, choltx)."""
+    """The files record medication in two places that disagree: the drug classes recorded at
+    the visit (the number of BP drug classes, statin yes/no) and the person's yes/no answers
+    ("on BP medication?", "on a cholesterol drug?"). Many visits have no drug classes at all,
+    58% in CARDIA, although the person answered the question, and some people have no BP drug
+    class recorded but say they are treated.
+    The two are made to agree: says not treated and no class recorded -> 0 BP drugs; says
+    treated but 0 classes recorded -> the number is unknown (imputed, then raised to at least
+    1); CARDIA's statin, incompletely recorded, is the cholesterol drug answer; says no
+    cholesterol drug -> no statin, in every study."""
     # untreated -> 0
     completeCohort.loc[
         completeCohort.antiHypertensiveCount.isna() & (completeCohort.htntx == 0),

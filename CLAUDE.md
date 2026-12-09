@@ -186,7 +186,8 @@ population starts at age 18 + the years simulated, with a younger age group adde
 `print_baseline_pop_with_burke2024` prints them next to `Burke2024` and, for the 2007 statin and BP drug
 shares, `Kantor2015`.
 `Validation.cohort_data(<folder of the private cohort files>)` prints the checks of the cohort data behind
-the cohort models (corrections before and after, imputation); see `microsim/cohort/claude.md`.
+the cohort models (each correction with its explanation and its check before and after, then the
+imputation) and writes them as one page, `cohort/built/checks/report.html`; see `microsim/cohort/claude.md`.
 
 **For clinical trial simulations with multiple arms and statistical comparisons, see `microsim/trials/claude.md`**
 
