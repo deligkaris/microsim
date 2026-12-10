@@ -115,7 +115,7 @@ class OutcomeType(Enum):
 
 ### Other Models
 - `sbi_model.py`: SBI (Silent Brain Infarction) model
-- `reference.py`: `Reference` class holding external epidemiological reference data (e.g., GBD incidence/prevalence tables for epilepsy)
+- The GBD reference figures (formerly `reference.py` here) are in `microsim/reference/` (`GBD`)
 
 ## Model Specification Files
 

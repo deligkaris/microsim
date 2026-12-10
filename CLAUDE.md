@@ -48,6 +48,7 @@ The codebase is organized into functional directories:
 - `test/`: Unit tests with fixtures and helpers - See `microsim/test/claude.md` for test guidelines
 - `data/`: NHANES and Kaiser datasets, model specifications
 - `nhanes/`: Downloads the NHANES files from CDC and rebuilds `data/fullyImputedDataset.dta` (`poetry run build-nhanes`) - See `microsim/nhanes/claude.md`
+- `reference/`: Outside reference numbers (GBD figures, published papers) that results are compared with or starting models are fit to - See `microsim/reference/claude.md`
 - `cohort/`: Fits the cohort risk factor models (`data/*CohortModelSpec.json`) from the private cohort files (`poetry run build-cohort-models --data <folder>`) - See `microsim/cohort/claude.md`
 
 ### Core Design Pattern: Repository + Factory
@@ -187,7 +188,12 @@ population starts at age 18 + the years simulated, with a younger age group adde
 shares, `Kantor2015`.
 `Validation.cohort_data(<folder of the private cohort files>)` prints the checks of the cohort data behind
 the cohort models (each correction with its explanation and its check before and after, then the
-imputation) and writes them as one page, `cohort/built/checks/report.html`; see `microsim/cohort/claude.md`.
+imputation) and saves them as `cohort/built/checks/report.txt` and `report.html`; see `microsim/cohort/claude.md`.
+
+`Validation.afib_by_age()` advances NHANES 1999 adults and prints the share with AFib by age group at the
+start and at the end, next to the cohorts the AFib model is fit on, GBD 2019 and published US figures;
+`Validation.afib_incidence_by_age()` prints the new cases per 100,000 a year by age and sex next to GBD.
+NHANES has no AFib.
 
 **For clinical trial simulations with multiple arms and statistical comparisons, see `microsim/trials/claude.md`**
 

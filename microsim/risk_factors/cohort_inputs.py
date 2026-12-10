@@ -3,6 +3,7 @@
 import numpy as np
 
 from microsim.regression_models.model_inputs import (
+    age_above,
     age_between,
     attr,
     indicator,
@@ -137,6 +138,10 @@ for _name, (_low, _high) in _AGE_CATEGORIES.items():
     COHORT_INPUTS[_name] = age_between(_low, _high)
 # SBP, DBP: age category x gender. Gender is coded 1 (men), 2 (women), so the product is 0, 1 or 2
 for _name in ("ageUnder35", "age35to44", "age45to54", "age65to74", "age75plus"):
+    COHORT_INPUTS[_name + "#gender"] = product(COHORT_INPUTS[_name], attr("gender"))
+# AFib: the age slope changes at 75, and each age term also enters times gender
+COHORT_INPUTS["after75Age"] = age_above(75)
+for _name in ("age", "after75Age"):
     COHORT_INPUTS[_name + "#gender"] = product(COHORT_INPUTS[_name], attr("gender"))
 # the notebook's meanLag terms average all earlier visits (pastMean), so: the history mean
 for _rf in ("sbp", "dbp", "hdl", "trig", "creatinine"):  # modeled on the log scale

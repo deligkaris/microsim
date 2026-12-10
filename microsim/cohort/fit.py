@@ -256,6 +256,67 @@ def fitProbitChain(p, v, knots=(), verbose=True):
     return out
 
 
+def fitOnsetChain(p, v, knots=(), byGender=False):
+    """A state that never switches off (AFib): P(on next year | off) = Phi(score), fit on pairs
+    starting off; over a gap of n years P(still off) = product of the yearly (1 - Phi(score)),
+    with age advancing each year. The score has the fixed terms (no own history mean: it is 0
+    for everyone who is off), age as a line with a change of slope at each knot, and with
+    byGender each age term also times gender (1 men, 2 women, as in microsim's inputs)."""
+    Z, zNames, studyNames = _baseStaticDesign(p, v)
+    Z = np.delete(Z, zNames.index(meanName(v)), axis=1)
+    zNames = [k for k in zNames if k != meanName(v)]
+    ageNames = ["age"] + [f"after{k}Age" for k in knots]
+    names = zNames + ageNames + ([k + "#gender" for k in ageNames] if byGender else [])
+    y1, gender = p.yEnd.to_numpy(float), p.gender.to_numpy(float)
+    n, a0, step = p.n.to_numpy(), p.age.to_numpy(float), (p.gap / p.n).to_numpy(float)
+
+    def design(rows, age):
+        """The score's columns for the given rows at the given ages; age terms are centred at
+        60 and in decades for the optimiser."""
+        A = np.column_stack([(age - 60) / 10] + [np.clip(age - k, 0, None) / 10 for k in knots])
+        parts = [Z[rows], A] + ([A * gender[rows, None]] if byGender else [])
+        return np.column_stack(parts)
+
+    def negLogLik(theta):
+        """Minus the log likelihood of the end states, and its gradient."""
+        logOff, G = np.zeros(len(p)), np.zeros((len(p), len(theta)))
+        for j in range(1, n.max() + 1):
+            live = np.flatnonzero(n >= j)
+            X = design(live, a0[live] + j * step[live])
+            eta = X @ theta
+            off = np.clip(norm.sf(eta), 1e-300, None)
+            logOff[live] += np.log(off)
+            G[live] -= (norm.pdf(eta) / off)[:, None] * X
+        stillOff = np.exp(logOff)
+        on = np.clip(1 - stillOff, 1e-12, None)
+        total = -np.sum(np.where(y1 == 1, np.log(on), logOff))
+        return total, -(np.where(y1 == 1, -stillOff / on, 1.0)[:, None] * G).sum(0)
+
+    start = np.zeros(len(names))
+    start[0] = -2.5
+    res = minimize(
+        negLogLik, start, jac=True, method="L-BFGS-B", options={"maxiter": 4000, "maxfun": 8000}
+    )
+    # back to age in years: the centring at 60 moves into the intercept and the gender term
+    beta = dict(zip(names, res.x))
+    for name in names[len(zNames) :]:
+        beta[name] /= 10
+    beta["Intercept"] -= 60 * beta["age"]
+    if byGender:
+        beta["gender"] -= 60 * beta["age#gender"]
+    return {
+        "rf": v,
+        "beta": beta,
+        "studyNames": studyNames,
+        "knots": list(knots),
+        "studyShare": {s: float((p.study == s[6:]).mean()) for s in studyNames},
+        "nPairs": len(p),
+        "nPersons": int(p.id.nunique()),
+        "negLogLik": res.fun,
+        "converged": bool(res.success),
+    }
+
+
 def fitCountChain(p, v, knots=(), top=5, verbose=True, sumToOne=False, start=None):
     """Yearly count chain as microsim draws it: next = round(prediction + N(0, sd)), floored at 0.
     Maximum likelihood over n-year gaps (counts above `top` are treated as `top`).
@@ -564,6 +625,11 @@ def fitProbitCategories(p, v, bands):
 # alcohol (added 2026-12-07): two models, as for BP medication
 # so that the start columns and the pairs are built for alcohol too
 MODELS["alcoholDrinksPerWeek"] = {}
+# AFib: the chance of developing it; permanent once it occurs
+MODELS["afib"] = {}
+# coefficient of the own last value that keeps an on/off model on: microsim turns on when
+# predictor + N(0, 1) > 0.5, which with 10 added is certain
+STAYS_ON = 10.0
 # drinks per week from which a person counts as a regular drinker; the cohorts record few values
 # under 1
 REGULAR_DRINKER = 1.0

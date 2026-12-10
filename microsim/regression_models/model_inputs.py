@@ -76,6 +76,14 @@ class _AgeBetween:
         return 1 if self._low <= person._age[-1] < self._high else 0
 
 
+class _AgeAbove:
+    def __init__(self, age):
+        self._age = age
+
+    def __call__(self, person):
+        return max(person._age[-1] - self._age, 0)
+
+
 class _RaceIndicator:
     def __init__(self, value):
         self._value = value
@@ -133,6 +141,11 @@ def indicator(name, value):
 def age_between(low, high):
     """1 if the current age is in [low, high), else 0 (a spec's age category term)."""
     return _AgeBetween(low, high)
+
+
+def age_above(age):
+    """Years of the current age above the given age, 0 below it (a change of the age slope)."""
+    return _AgeAbove(age)
 
 
 def race_indicator(value):

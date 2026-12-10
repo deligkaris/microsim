@@ -7,6 +7,9 @@ cohort table (corrections.to_cohort_table, microsim's names; the imputed table h
 import base64
 import html
 import inspect
+import os
+import shlex
+import sys
 import textwrap
 
 import matplotlib
@@ -16,6 +19,7 @@ matplotlib.use("Agg")  # the plots are saved, not shown
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
+from scipy.stats import norm  # noqa: E402
 
 from microsim.cohort.corrections import smoking_blanks  # noqa: E402
 
@@ -273,6 +277,74 @@ def outliers(cohort, alcoholCol="alcoholDrinksPerWeek"):
     return counts, pd.DataFrame(extremes).T.round(2)
 
 
+AFIB_AGE_BANDS = [18, 40, 50, 60, 70, 80, 120]
+AFIB_RATE_BANDS = [18, 50, 60, 70, 75, 80, 85, 120]
+
+
+def afib_by_age(cohort):
+    """Percent of visits with AFib by age band and study, and in all studies."""
+    d = _with_age(cohort)
+    band = pd.cut(d.age, AFIB_AGE_BANDS, right=False)
+    study = d.studyname.str.strip("b'")
+    byStudy = 100 * d.afib.astype(float).groupby([band, study], observed=False).mean().unstack()
+    byStudy["all"] = 100 * d.afib.astype(float).groupby(band, observed=False).mean()
+    return byStudy.round(1)
+
+
+def afib_pairs(cohort):
+    """Consecutive visits 0.25 to 10 years apart with AFib recorded at both, by study: how many
+    start with AFib and are without it at the next visit, how many start without and have it at
+    the next visit."""
+    d = _with_age(cohort).dropna(subset=["afib"]).sort_values(["id", "age"])
+    nxt = d.groupby("id")[["afib", "age"]].shift(-1)
+    p = d.assign(nextAfib=nxt.afib, gap=nxt.age - d.age, study=d.studyname.str.strip("b'"))
+    p = p[p.gap.between(0.25, 10)]
+    has, hasNext = p.afib == 1, p.nextAfib == 1
+    t = pd.DataFrame(
+        {
+            "pairs": p.groupby("study").size(),
+            "start with AFib": has.groupby(p.study).sum(),
+            "of those, without at next visit": (has & ~hasNext).groupby(p.study).sum(),
+            "start without": (~has).groupby(p.study).sum(),
+            "of those, with at next visit": (~has & hasNext).groupby(p.study).sum(),
+        }
+    )
+    t.loc["all"] = t.sum()
+    t["mean years between"] = list(p.groupby("study").gap.mean().round(1)) + [
+        round(p.gap.mean(), 1)
+    ]
+    return t
+
+
+def afib_fit_by_age(p, spec):
+    """The AFib model against the pairs it was fit on (models.afibPairs): percent with AFib at
+    the second visit by sex and age at the first visit, observed and as the exported model
+    (average study) predicts."""
+    c = spec["coefficients"]
+    gender = p.gender.to_numpy(float)
+    fixed = c["Intercept"] - 0.5 + c["gender"] * gender
+    for lev in ["1", "2"]:
+        fixed = fixed + c[f"smokingStatus[T.{lev}]"] * (p.smokingStatus.astype(str) == lev)
+    for lev in ["3", "4", "5"]:
+        fixed = fixed + c[f"raceEthnicity[T.{lev}]"] * (p.raceEthnicity.astype(str) == lev)
+    fixed = np.asarray(fixed, dtype=float)
+    knots = [int(k[5:-3]) for k in c if k.startswith("after") and k.endswith("Age")]
+    n, a0, step = p.n.to_numpy(), p.age.to_numpy(float), (p.gap / p.n).to_numpy(float)
+    without = np.ones(len(p))  # chance of still being without AFib
+    for k in range(1, n.max() + 1):
+        live = n >= k
+        age = a0[live] + k * step[live]
+        score = fixed[live] + (c["age"] + c.get("age#gender", 0.0) * gender[live]) * age
+        for knot in knots:
+            slope = c[f"after{knot}Age"] + c.get(f"after{knot}Age#gender", 0.0) * gender[live]
+            score = score + slope * np.clip(age - knot, 0, None)
+        without[live] *= 1 - norm.cdf(score)
+    d = pd.DataFrame({"observed": 100 * p.yEnd.to_numpy(float), "predicted": 100 * (1 - without)})
+    sex = np.where(gender == 1, "men", "women")
+    g = d.groupby([sex, pd.cut(p.age, AFIB_RATE_BANDS, right=False).to_numpy()], observed=False)
+    return g.mean().round(2).assign(pairs=g.size())
+
+
 RF = [
     "sbp",
     "dbp",
@@ -467,43 +539,50 @@ div.scroll{overflow-x:auto}
 
 class Report:
     """The checks as a story: sections, each with an explanation, tables, notes and plots. Every
-    part is printed as text when added; write_html saves the whole as one self-contained page."""
+    part is printed as text when added; write saves the whole as a text file and as one page."""
 
     def __init__(self, title):
         self._parts = [("h1", title)]
-        print(f"\n{title}\n{'=' * len(title)}")
+        self._text = []
+        self._say(f"\n{title}\n{'=' * len(title)}")
+
+    def _say(self, text):
+        """Prints text and keeps it for the text file."""
+        print(text)
+        self._text.append(text)
 
     def section(self, title, why=None):
         """Starts a section. why: its explanation, e.g. the docstring of the correction."""
         self._parts.append(("h2", title))
-        print(f"\n\n{title}\n{'-' * len(title)}")
+        self._say(f"\n\n{title}\n{'-' * len(title)}")
         if why:
             why = inspect.cleandoc(why)
             self._parts.append(("why", why))
-            print("\n".join(textwrap.fill(line, 99) for line in why.split("\n")))
+            self._say("\n".join(textwrap.fill(line, 99) for line in why.split("\n")))
 
     def table(self, caption, table):
         """Adds a table (or a Series) under a caption."""
         if isinstance(table, pd.Series):
             table = table.to_frame()
         self._parts.append(("table", caption, table))
-        print("\n" + textwrap.fill(caption, 99))
-        print(table.to_string(na_rep=""))
+        self._say("\n" + textwrap.fill(caption, 99))
+        self._say(table.to_string(na_rep=""))
 
     def note(self, text):
         """Adds a line or block of plain text; nothing when empty."""
         text = text.strip("\n")
         if text.strip():
             self._parts.append(("note", text))
-            print(f"\n{text}")
+            self._say(f"\n{text}")
 
     def plot(self, caption, path):
         """Adds a saved plot under a caption."""
         self._parts.append(("plot", caption, path))
-        print(f"\n{caption}: {path}")
+        self._say(f"\n{caption}: {path}")
 
-    def write_html(self, path):
-        """Saves the report as one page, the plots embedded."""
+    def write(self, folder):
+        """Saves the report in folder as report.txt (what was printed) and report.html (one
+        self-contained page, the plots embedded), and prints the commands that open them."""
         out = ["<!doctype html><html><head><meta charset='utf-8'>"]
         out.append(f"<style>{_STYLE}</style></head><body>")
         for part in self._parts:
@@ -523,6 +602,12 @@ class Report:
                 out.append(f"<p class='cap'>{html.escape(part[1])}</p>")
                 out.append(f"<img src='data:image/png;base64,{data}'>")
         out.append("</body></html>")
-        with open(path, "w") as file:
+        page, text = os.path.join(folder, "report.html"), os.path.join(folder, "report.txt")
+        with open(page, "w") as file:
             file.write("\n".join(out))
-        print(f"\nreport: {path}")
+        with open(text, "w") as file:
+            file.write("\n".join(self._text) + "\n")
+        opener = "open" if sys.platform == "darwin" else "xdg-open"
+        print("\n\nThe checks above are saved. To read them again:")
+        print(f"  less {shlex.quote(text)}    # the text")
+        print(f"  {opener} {shlex.quote(page)}    # the page, with the plots")

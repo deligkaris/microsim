@@ -10,6 +10,10 @@ import pandas as pd
 from scipy.stats import norm
 
 from microsim.cohort import checks, corrections, fit, load
+from microsim.population.population_factory import PopulationFactory
+from microsim.regression_models.probit_risk_factor_model import ProbitRiskFactorModel
+from microsim.regression_models.regression_model import RegressionModel
+from microsim.risk_factors.cohort_inputs import COHORT_INPUTS
 from microsim.validation import Validation
 
 
@@ -98,6 +102,34 @@ class TestFits(unittest.TestCase):
         intercept += 50 * result["beta"]["age"] + 0.5 * result["beta"]["study_mesa"]
         self.assertAlmostEqual(-1.5, intercept, delta=0.3)
 
+    def test_onset_chain_recovers_a_chance_that_depends_on_age_and_gender(self):
+        rng = np.random.default_rng(4)
+        people = _people(12000, rng)
+        people["startAge"] = rng.uniform(45, 85, len(people))
+
+        def chance(age, gender):  # steeper with age for women (gender 2), flatter above 75
+            return norm.cdf(
+                -2.6 + (0.02 + 0.01 * gender) * (age - 60) - 0.02 * np.clip(age - 75, 0, None)
+            )
+
+        def step(value, people, age):  # permanent once on
+            new = rng.uniform(size=len(value)) < chance(age - 1, people.gender.to_numpy())
+            return np.maximum(value, new) * 1.0
+
+        d = _visits(people, rng, step, np.zeros(len(people)), "afib")
+        p = fit.buildPairs(d, "afib")
+        p = p[p.lagAfib == 0].reset_index(drop=True)
+        result = fit.fitOnsetChain(p, "afib", [75], byGender=True)
+        self.assertTrue(result["converged"])
+        b = result["beta"]
+        self.assertNotIn("lagAfib", b)  # no stay-on coefficient is estimated
+        self.assertNotIn("meanLagAfib", b)
+        for age, gender in ((55, 1), (70, 2), (85, 2)):
+            score = b["Intercept"] + gender * b["gender"] + 0.5 * b["study_mesa"]
+            score += (b["age"] + gender * b["age#gender"]) * age
+            score += (b["after75Age"] + gender * b["after75Age#gender"]) * max(age - 75, 0)
+            self.assertAlmostEqual(chance(age, gender), norm.cdf(score), delta=0.012)
+
     def test_fitCountChain_recovers_the_rounded_count_rule(self):
         rng = np.random.default_rng(3)
         people = _people(2500, rng)
@@ -167,6 +199,21 @@ class TestLoad(unittest.TestCase):
         # no cholesterol drug -> no statin; CARDIA takes the yes/no answer
         self.assertEqual([0, 1, 0, 1], [t.statin[0], t.statin[2], t.statin[3], t.statin[4]])
         self.assertTrue(np.isnan(t.statin[1]))  # not CARDIA: the yes/no answer is not used
+
+
+class TestAfibSpecInMicrosim(unittest.TestCase):
+    def test_afib_is_permanent_and_starts_at_the_yearly_chance(self):
+        # the form of the exported AFib spec: Phi(Intercept - 0.5) is the yearly chance, 20% here
+        co = {"Intercept": 0.5 + norm.ppf(0.2), "age": 0.0, "gender": 0.0, "lagAfib": fit.STAYS_ON}
+        model = ProbitRiskFactorModel(RegressionModel(**fit.asSpec(co, 1.0)), COHORT_INPUTS)
+        people = PopulationFactory.get_nhanes_population(n=2000, year=1999)._people
+        for person in people:
+            person._afib = [True]
+        self.assertTrue(all(model.estimate_next_risk(person) for person in people))
+        for person in people:
+            person._afib = [False]
+        share = np.mean([model.estimate_next_risk(person) for person in people])
+        self.assertAlmostEqual(0.2, share, delta=0.04)
 
 
 class TestValidationEntry(unittest.TestCase):
@@ -298,14 +345,19 @@ class TestReport(unittest.TestCase):
                 report.note("enrolled: 3")
                 report.note("")  # nothing printed for an empty note
                 report.plot("by age", plot)
-                report.write_html(os.path.join(folder, "report.html"))
+                report.write(folder)
             page = open(os.path.join(folder, "report.html")).read()
+            saved = open(os.path.join(folder, "report.txt")).read()
         text = printed.getvalue()
         for part in ["FOS gender map", "The coding is reversed.", "people by sex", "enrolled: 3"]:
             self.assertIn(part, text)
             self.assertIn(part, page)
         self.assertIn("<table", page)
         self.assertIn("data:image/png;base64,", page)  # the plot is inside the page
+        # the text file holds what was printed, and the commands to open both are shown last
+        self.assertTrue(text.startswith(saved))
+        self.assertIn("less ", text[len(saved) :])
+        self.assertIn("report.html", text[len(saved) :])
 
 
 class TestChecks(unittest.TestCase):

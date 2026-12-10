@@ -1,7 +1,6 @@
 from microsim.risk_factors.risk_model_repository import RiskModelRepository
 from microsim.risk_factors.pvd_model import PVDIncidenceModel
 from microsim.risk_factors.age_model import AgeModel
-from microsim.risk_factors.afib_model import AFibIncidenceModel
 from microsim.risk_factors.risk_factor import StaticRiskFactorsType, DynamicRiskFactorsType
 from microsim.risk_factors.cohort_inputs import A1C_LOG_SHIFT, REGULAR_DRINKER
 
@@ -20,7 +19,8 @@ class CohortStaticRiskFactorModelRepository:
 class CohortDynamicRiskFactorModelRepository(RiskModelRepository):
     def __init__(self):
         super().__init__()
-        self._repository[DynamicRiskFactorsType.AFIB.value] = AFibIncidenceModel()
+        # for a person without AFib the yearly chance of developing it; permanent once on
+        self._initialize_probit_risk_model(DynamicRiskFactorsType.AFIB.value, "afibCohortModel")
         self._repository[DynamicRiskFactorsType.PVD.value] = PVDIncidenceModel()
         self._repository[DynamicRiskFactorsType.AGE.value] = AgeModel()
         # a person who is not a regular drinker (under REGULAR_DRINKER a week) is recorded as 0

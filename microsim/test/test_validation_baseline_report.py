@@ -2,7 +2,8 @@ import contextlib
 import io
 import unittest
 
-from microsim.validation import Burke2024, Kantor2015, Validation
+from microsim.reference import Burke2024, Kantor2015
+from microsim.validation import Validation
 
 
 class TestBaselineReport(unittest.TestCase):

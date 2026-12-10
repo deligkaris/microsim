@@ -14,7 +14,8 @@ from microsim.cohort import checks as K
 from microsim.cohort import corrections as C
 from microsim.cohort.impute import impute
 from microsim.cohort.load import clean_medication, join_medication, read_files
-from microsim.cohort.models import fit_models
+from microsim.cohort.fit import addStartColumnsCurrent
+from microsim.cohort.models import afibPairs, fit_models
 from microsim.cohort.prepare import prepare
 from microsim.common.data_loader import get_absolute_datafile_path
 from microsim.regression_models.regression_model import RegressionModel
@@ -91,17 +92,17 @@ def _first_paragraph(function):
 
 
 def _finish(report):
-    """Writes the report page, if there is a report."""
+    """Saves the report as text and as a page, if there is a report."""
     if report is not None:
-        report.write_html(os.path.join(_plot_folder(""), "report.html"))
+        report.write(_plot_folder(""))
 
 
 def build(dataDir, folder=None, checks=False, checksOnly=None, allChecks=False):
     """Runs the steps in order and writes one spec file per model to folder (default: the built
     folder). Returns {model name: spec}, or None when stopped by checksOnly ('raw', 'corrected'
     or 'imputed'). checks prints each correction with its explanation and its check before and
-    after, then the imputation checks, and writes built/checks/report.html. allChecks adds every
-    check of the raw data next to the corrected data."""
+    after, then the imputation checks, and saves them as built/checks/report.txt and
+    report.html. allChecks adds every check of the raw data next to the corrected data."""
     if folder is None:
         folder = BUILT_DIR
     checks = checks or checksOnly is not None
@@ -310,6 +311,17 @@ def build(dataDir, folder=None, checks=False, checksOnly=None, allChecks=False):
         )
 
     if checks:
+        report.section(
+            "AFib",
+            "Atrial fibrillation is not corrected; this describes what the AFib model is fit on. "
+            "It is recorded at nearly every visit and rises steeply with age. Nobody with AFib is "
+            "without it at a later visit, so the model treats it as permanent and describes only "
+            "the yearly chance of developing it.",
+        )
+        report.table("percent of visits with AFib, by age and study", K.afib_by_age(cohort))
+        report.table("pairs of consecutive visits, by study", K.afib_pairs(cohort))
+
+    if checks:
         counts, extremes = K.outliers(cohort)
         report.section(
             "Far-out values",
@@ -349,11 +361,20 @@ def build(dataDir, folder=None, checks=False, checksOnly=None, allChecks=False):
         report.plot("risk factors by age: imputed table, and the measured values (dashed)", path)
         if allChecks:
             _show_whole_set(report, "All checks, raw next to corrected", corrected, allRaw)
-        _finish(report)
     if checksOnly == "imputed":
+        _finish(report)
         return None
 
     currentSpecs = fit_models(imputedData)
+    if checks:
+        report.section(
+            "AFib model against the cohorts",
+            "Among people without AFib at a visit, the percent with AFib at the next visit: "
+            "observed, and as the fitted yearly model predicts for the same pairs.",
+        )
+        pairs = afibPairs(addStartColumnsCurrent(imputedData))
+        report.table("by sex and age", K.afib_fit_by_age(pairs, currentSpecs["afib"]))
+        _finish(report)
     os.makedirs(folder, exist_ok=True)
     for name, spec in currentSpecs.items():
         RegressionModel(**spec).write_json(os.path.join(folder, spec_file_name(name)))

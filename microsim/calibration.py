@@ -3,13 +3,13 @@ from scipy.optimize import least_squares
 from scipy.special import logit, expit
 
 from microsim.outcomes.outcome import OutcomeType
-from microsim.outcomes.reference import Reference
+from microsim.reference import GBD
 from microsim.outcomes.cv_model import CVPrevalenceModel
 from microsim.outcomes.stroke_partition_model import StrokePrevalenceModel
 from microsim.risk_factors.gender import NHANESGender
 
 """Analytic fits of prevalence model coefficients to the external reference rates in
-   Reference.prevalence. Workflow: update Reference.prevalence, run the fit, bake the
+   GBD.prevalence. Workflow: update GBD.prevalence, run the fit, bake the
    returned values into the model's _coefficients; test_calibration enforces agreement.
    Distinct from PopulationFactory.calibrate_prevalence, which empirically root-finds a
    riskScaling on a constructed population."""
@@ -31,21 +31,21 @@ def _fit_logit_linear(ratesByAgeGroup):
 
 
 def fit_cv_prevalence():
-    """Fits CVPrevalenceModel._coefficients to the GBD CV rates in Reference.prevalence,
+    """Fits CVPrevalenceModel._coefficients to the GBD CV rates in GBD.prevalence,
     per gender."""
-    reference = Reference.prevalence[OutcomeType.CARDIOVASCULAR.value]
+    reference = GBD.prevalence[OutcomeType.CARDIOVASCULAR.value]
     return {gender: _fit_logit_linear(reference[gender.name.lower()]) for gender in NHANESGender}
 
 
 def fit_stroke_prevalence(cvCoefficients=None):
     """Fits StrokePrevalenceModel._coefficients to the GBD stroke rates in
-    Reference.prevalence, per gender. The fitted quantity is the probability of stroke
+    GBD.prevalence, per gender. The fitted quantity is the probability of stroke
     conditional on prevalent CV, so each GBD rate is divided by the CV model probability
     first: cvCoefficients defaults to CVPrevalenceModel._coefficients and must be
     refit before this whenever the CV rates change."""
     if cvCoefficients is None:
         cvCoefficients = CVPrevalenceModel._coefficients
-    reference = Reference.prevalence[OutcomeType.STROKE.value]
+    reference = GBD.prevalence[OutcomeType.STROKE.value]
     coefficients = dict()
     for gender in NHANESGender:
         rates = reference[gender.name.lower()]
@@ -66,15 +66,15 @@ def fit_stroke_prevalence(cvCoefficients=None):
 
 def fit_prevalence_scaling_to_stroke_mi(verbose=True):
     """Finds the pair of prevalence riskScalings on CV and STROKE that makes the realized
-    stroke AND MI prevalences jointly match the GBD rates in Reference.prevalence as well
+    stroke AND MI prevalences jointly match the GBD rates in GBD.prevalence as well
     as two scalars can. The MI partition model is untouched (MI = prevalent CV without
     prevalent stroke), so stroke + MI = CV: under these scalings the seeded CV prevalence
     is the GBD stroke+MI level, not the GBD all-CVD level the CV coefficients were fit to.
     Closed-form since both models use only age and gender: least squares over
     (ln sCv, ln sStroke) on the 20 stroke and MI cells.
     Returns {OutcomeType.CARDIOVASCULAR: sCv, OutcomeType.STROKE: sStroke}."""
-    strokeReference = Reference.prevalence[OutcomeType.STROKE.value]
-    miReference = Reference.prevalence[OutcomeType.MI.value]
+    strokeReference = GBD.prevalence[OutcomeType.STROKE.value]
+    miReference = GBD.prevalence[OutcomeType.MI.value]
 
     cells = []  # (cvLp, strokeLp, strokeTarget, miTarget) per gender and age group
     for gender in NHANESGender:

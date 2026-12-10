@@ -18,80 +18,7 @@ from microsim.trials.trial_outcome_assessor_factory import TrialOutcomeAssessorF
 from microsim.trials.trial_outcome_assessor import AnalysisType
 from microsim.trials.trial_type import TrialType
 from microsim.outcomes.outcome import OutcomeType
-from microsim.outcomes.reference import Reference
-
-
-class Burke2024:
-    """The published values that Burke et al., "Development and validation of the Michigan Chronic
-    Disease Simulation Model (MICROSIM)", PLOS ONE 19(5):e0300005 (2024), validated MICROSIM
-    against, so that a run of the NHANES validation can be printed next to them.
-    Every value here comes from outside MICROSIM: survey-weighted NHANES estimates (Table 2 and
-    the text describing Fig 2), population-based incidence studies and US population mortality
-    (Table 3), and a meta-analysis of BP-lowering trials."""
-
-    # Table 2, the survey-weighted NHANES 2007-2010 cohort.
-    baseline2007 = {
-        "age, years (mean)": 45.9,
-        "female (%)": 51.7,
-        "white (%)": 68.4,
-        "black (%)": 11.5,
-        "hispanic (%)": 13.6,
-        "BMI, kg/m2 (mean)": 28.5,
-    }
-
-    # Table 2, the survey-weighted NHANES 2013 cohort with hypertension, defined there as
-    # SBP > 140/90 mm Hg or taking any anti-hypertensive medication.
-    baseline2013Hypertension = {
-        "age, years (mean)": 60.0,
-        "female (%)": 50.0,
-        "white (%)": 71.0,
-        "black (%)": 14.0,
-        "hispanic (%)": 10.0,
-        "BMI, kg/m2 (mean)": 31.0,
-        "SBP, mm Hg (mean)": 133.4,
-        "DBP, mm Hg (mean)": 71.6,
-        "anti-hypertensive use (%)": None,  # value not yet taken from the paper
-        "statin use (%)": 41.0,
-    }
-
-    # Fig 2 carries no numbers, but the text describing it quotes the DBP and total cholesterol
-    # levels of the NHANES 2017 pseudo-cohort
-    # that the 18-year simulation was compared against.
-    nhanes2017 = {
-        (DynamicRiskFactorsType.DBP.value, "mean"): 71.6,
-        (DynamicRiskFactorsType.DBP.value, "sd"): 10.9,
-        (DynamicRiskFactorsType.TOT_CHOL.value, "mean"): 196.8,
-        (DynamicRiskFactorsType.TOT_CHOL.value, "sd"): 41.3,
-    }
-
-    # Table 3 and the mortality sentence that follows it. Events per 100,000 population per year
-    # age-sex standardized. The two all-race estimates are published as ranges.
-    cvIncidence = {
-        "MI incidence, all (per 100,000)": (208.0, 284.0),
-        "MI incidence, white (per 100,000)": 199.0,
-        "MI incidence, black (per 100,000)": 189.0,
-        "stroke incidence, all (per 100,000)": (130.0, 400.0),
-        "stroke incidence, white (per 100,000)": 208.0,
-        "stroke incidence, black (per 100,000)": 331.0,
-        "mortality, all (per 100,000)": 729.0,
-    }
-
-    # Relative risks per added BP medication,
-    treatmentEffects = {
-        "stroke RR, 1 BP medication added": 0.79,
-        "MI RR, 1 BP medication added": 0.87,
-    }
-
-
-class Kantor2015:
-    """Kantor et al., "Trends in Prescription Drug Use Among Adults in the United States From
-    1999-2012", JAMA 314(17):1818-1831 (2015), Table 2: survey-weighted NHANES 2007-2008, drugs
-    taken in the prior 30 days, adults 20 and over."""
-
-    baseline2007 = {
-        "anti-hypertensive use (%)": 26.0,
-        "statin use (%)": 15.0,
-    }
+from microsim.reference import GBD, AFibPublished, Burke2024, Kantor2015
 
 
 class Validation:
@@ -758,7 +685,8 @@ class Validation:
     def cohort_data(dataDir, allChecks=False):
         """Prints the checks of the cohort data behind the cohort models (cohort/checks.py): each
         correction with its explanation and its check before and after, then the imputation
-        checks. Also writes them as one page with the plots, cohort/built/checks/report.html.
+        checks. Also saves them in cohort/built/checks/ as report.txt and, with the plots, as
+        report.html, and prints the commands that open the two.
         dataDir is the folder holding the private cohort files; allChecks adds every check of
         the raw data next to the corrected data. Fits nothing and writes no model. Takes about 5
         minutes (the imputation)."""
@@ -767,11 +695,107 @@ class Validation:
 
         build(os.path.expanduser(dataDir), checksOnly="imputed", allChecks=allChecks)
 
+    # AFib by age: the age groups, and the percent of the pooled cohort visits with AFib in each
+    # (our own result, from the data the yearly AFib model is fit on, microsim/cohort)
+    afibAgeGroups = [(18, 40), (40, 50), (50, 60), (60, 70), (70, 80), (80, 200)]
+    afibCohortPrevalence = [0.0, 0.2, 0.8, 2.7, 7.0, 15.4]
+
+    @staticmethod
+    def _gbd_afib(table, age, gender):
+        """A GBD AFib table (GBD.prevalence or GBD.incidence), in percent, for people of the given
+        ages and genders: the GBD share of each person's sex and 5-year age group, averaged, so it
+        reflects the age and sex mix of those people."""
+        shares = table[DynamicRiskFactorsType.AFIB.value]
+        low = np.minimum(5 * (np.asarray(age) // 5), 95).astype(int)
+        labels = [f"{a}-{a + 4}" if a < 95 else "95+" for a in low]
+        sexes = ["male" if g == NHANESGender.MALE.value else "female" for g in gender]
+        return 100 * np.mean([shares[sex].get(label, 0.0) for sex, label in zip(sexes, labels)])
+
+    @staticmethod
+    def afib_by_age(years=18, popSize=100000, nWorkers=5):
+        """Advances NHANES 1999 adults and prints the share with AFib by age group at the start
+        (set by the starting AFib model) and after years, next to: the cohorts the yearly AFib
+        model is fit on, GBD 2019 (for the age and sex mix of the simulated people at the end) and
+        published US figures of the 1990s (AFibPublished). NHANES has no AFib.
+        Returns the table, in percent."""
+        pop = PopulationFactory.get_nhanes_population(
+            n=popSize, year=1999, personFilters=None, nhanesWeights=True, distributions=False
+        )
+        pop.advance_parallel(years, None, nWorkers)
+        groups = Validation.afibAgeGroups
+
+        def by_group(index, measure):
+            """measure(age, gender, afib) of the people alive at index, for each age group."""
+            alive = [person for person in pop._people if person.is_alive_at_index(index)]
+            age = np.array([person._age[index] for person in alive])
+            gender = np.array([int(person._gender) for person in alive])
+            afib = np.array([float(person._afib[index]) for person in alive])
+            out = []
+            for low, high in groups:
+                here = (age >= low) & (age < high)
+                out.append(measure(age[here], gender[here], afib[here]) if here.any() else np.nan)
+            return out
+
+        table = pd.DataFrame(
+            {
+                "cohorts": Validation.afibCohortPrevalence,
+                "GBD 2019": by_group(
+                    -1, lambda age, gender, afib: Validation._gbd_afib(GBD.prevalence, age, gender)
+                ),
+                "published": [AFibPublished.byAgeGroup.get(group) for group in groups],
+                "start": by_group(0, lambda age, gender, afib: 100 * afib.mean()),
+                f"after {years} y": by_group(-1, lambda age, gender, afib: 100 * afib.mean()),
+            },
+            index=[Validation._age_group_label(low, high) for low, high in groups],
+            dtype=float,
+        )
+        print("\nShare with AFib by age group (%)")
+        print(table.round(1).to_string(na_rep="-"))
+        return table
+
+    @staticmethod
+    def afib_incidence_by_age(years=18, popSize=100000, nWorkers=5):
+        """Advances NHANES 1999 adults and prints the new AFib cases per 100,000 people a year by
+        age group and sex over the simulated years, next to GBD.incidence (2019) for the same age
+        and sex mix. As in GBD, the people already with AFib are in the denominator.
+        Returns the table."""
+        pop = PopulationFactory.get_nhanes_population(
+            n=popSize, year=1999, personFilters=None, nhanesWeights=True, distributions=False
+        )
+        pop.advance_parallel(years, None, nWorkers)
+        rows = []  # one per person and simulated year the person started alive
+        for person in pop._people:
+            afib = np.array(person._afib, dtype=float)
+            for i in range(1, len(afib)):
+                rows.append((person._age[i - 1], int(person._gender), afib[i] - afib[i - 1]))
+        age, gender, new = (np.array(column) for column in zip(*rows))
+        table = {}
+        for sex, code in (("men", NHANESGender.MALE.value), ("women", NHANESGender.FEMALE.value)):
+            simulated, reference = [], []
+            for low, high in Validation.afibAgeGroups:
+                here = (age >= low) & (age < high) & (gender == code)
+                simulated.append(1e5 * new[here].mean() if here.any() else np.nan)
+                reference.append(
+                    1e3 * Validation._gbd_afib(GBD.incidence, age[here], gender[here])
+                    if here.any()
+                    else np.nan
+                )
+            table[f"{sex}, GBD 2019"], table[f"{sex}, simulation"] = reference, simulated
+        table = pd.DataFrame(
+            table,
+            index=[
+                Validation._age_group_label(low, high) for low, high in Validation.afibAgeGroups
+            ],
+        )
+        print("\nNew AFib cases per 100,000 people a year, by age group")
+        print(table.round(0).to_string(na_rep="-"))
+        return table
+
     @staticmethod
     def nhanes_prevalence_by_age(outcomeType=OutcomeType.STROKE, popSize=100000, year=2017):
         """Creates a nationally representative US population (NHANES survey-weighted, adults) and
         prints the baseline prevalence of an outcome by 5-year age group. The population is not
-        advanced, so this is the seeded priorToSim prevalence. When Reference.prevalence holds
+        advanced, so this is the seeded priorToSim prevalence. When GBD.prevalence holds
         rates for the outcome, they are printed next to the simulation: split by gender when the
         reference is gender-stratified, pooled otherwise.
         Returns the prevalence dictionary keyed by age group (by gender then age group when the
@@ -783,7 +807,7 @@ class Validation:
         pop = PopulationFactory.get_nhanes_population(
             n=popSize, year=year, personFilters=None, nhanesWeights=True, distributions=False
         )
-        reference = Reference.prevalence.get(outcomeType.value)
+        reference = GBD.prevalence.get(outcomeType.value)
         if reference is not None and "male" in reference:
             prevalence = pop.get_prevalence_by_age(outcomeType, groups=True, byGender=True)
             for gender in prevalence.keys():

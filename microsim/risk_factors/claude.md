@@ -101,6 +101,7 @@ SD is the year-to-year noise, drawn every year (`draw_residual=True` in
 | Statin | on/off | pairs starting 2000 or later; age in 6 categories |
 | BP medication | two specs | pairs starting 2000 or later, last SBP and DBP in both: `anyAntiHypertensive` (on/off, age categories) and `antiHypertensiveExtra` (treated people take 1 + a rounded count) |
 | Alcohol | two specs | `anyAlcohol`: regular drinker (1+ drinks a week), on/off; `alcoholAmount`: the amount for regular drinkers, log scale, never below 1. Its last value is the amount the last time the person was a regular drinker, with a `newDrinker` term for first-time drinkers. A person who is not a regular drinker is recorded as 0 |
+| AFib | on/off, permanent | for people without AFib, the yearly chance of developing it; no own history mean; age as a line whose slope changes at 75, each age term also by gender. Sees only AFib recorded at visits, see `cohort/claude.md` |
 
 **Equations.** `y` is the risk factor on the model's scale (the value, its log, or `log(A1c - 4)`).
 
@@ -154,7 +155,7 @@ run). Open issues:
 - `initialization_model_repository.py`: `InitializationModelRepository` — seeds PVD, AFIB, WAIST, EDUCATION, ALCOHOL, MODALITY at Person construction
 - Individual model files:
   - `age_model.py`: Age progression
-  - `afib_model.py`: Atrial fibrillation
+  - `afib_model.py`: Atrial fibrillation at baseline (who has it at the start; the yearly model is the AFib cohort spec)
   - `pvd_model.py`: Peripheral vascular disease
   - `waist_model.py`: Waist circumference
   - `alcohol_model.py`: Alcohol consumption at baseline (initialization; the yearly model is the two alcohol cohort specs)

@@ -1,6 +1,6 @@
 # Cohort Models Build
 
-Fits the 16 cohort models microsim uses (`data/*CohortModelSpec.json`) from two files of pooled
+Fits the 17 cohort models microsim uses (`data/*CohortModelSpec.json`) from two files of pooled
 cohort data: ARIC, CARDIA, CHS, FOS, MESA and NOMAS, one row per person and visit.
 
 **The data is private.** `combinedCohort.dta` and `meds.dta` are never in the repo; the code reads
@@ -21,7 +21,8 @@ poetry run build-cohort-models --data <folder> --install           # also copies
 
 - `built/` (specs, and the check plots) is ignored by git.
 - The imputation has a fixed seed (`impute.SEED`), so the same files give the same models.
-- The two AFib models are not fit here.
+- The starting AFib model (who has AFib at the start of a simulation, `risk_factors/afib_model.py`) is
+  not fit here.
 
 ## The steps
 
@@ -33,7 +34,7 @@ poetry run build-cohort-models --data <folder> --install           # also copies
 | 2. Correct | `corrections.py` | one function per data issue; then the limits and the table with microsim's names |
 | 3. Impute | `impute.py` | MICE, 20 cycles |
 | 4. Prepare | `prepare.py` | measured-or-imputed flags, last value and history mean columns |
-| 5. Fit | `fit.py`, `models.py` | the fit functions; the settings and fits of the 16 models |
+| 5. Fit | `fit.py`, `models.py` | the fit functions; the settings and fits of the 17 models |
 | 6. Export | `build.py` | one spec file per model |
 
 ### 1. Load
@@ -72,14 +73,25 @@ The reason and the sources of each correction are in the function's docstring.
 - `models.fit_models` holds the choices per model (scale, age categories, long gaps only, pairs from
   2000, the two-part BP medication and alcohol models).
 - `fit.GENDER_AGE`, `fit.AGE_BANDS` and `fit.WITH_BP_TERMS` are module switches the fits set and reset.
+- AFib: for people without it, the yearly chance of developing it. It is permanent, as in the cohorts
+  (nobody is without it at a later visit): `fitOnsetChain` on the pairs starting without it
+  (`models.afibPairs`), and the own last value gets `fit.STAYS_ON`. Age is a line whose slope changes at
+  75, and each age term also enters times gender; with gender, race and smoking that is 11 terms.
+- AFib, known limit: the model sees only AFib recorded at visits. The cohort file also has the time to each
+  person's AFib event (`ttoafib`), and nearly half of those events fall after the last visit row. A fit
+  on years at risk with all events gives about three times the rate at older ages; it was tried and not
+  adopted: in a simulation prevalence ran to 36% at 80+ (probably because simulated deaths do not
+  depend on AFib, not checked).
 
 ## Checks
 
-`--checks` tells the story of the data work in order, as text and as one page with the plots,
-`built/checks/report.html`. `Validation.cohort_data(<folder>)` (`validation.py`) does the same and fits
+`--checks` tells the story of the data work in order, printed and saved as `built/checks/report.txt`
+and, with the plots, as one page, `built/checks/report.html`; the commands that open the two are
+printed at the end. `Validation.cohort_data(<folder>)` (`validation.py`) does the same and fits
 nothing; it equals `--checks-only imputed`.
 
-- One section per step: the data, each correction, the far-out values, the imputation.
+- One section per step: the data, each correction, AFib (what its model is fit on), the far-out values,
+  the imputation and, after a fit, the AFib model against the cohort pairs.
 - A section has the step's explanation (the first paragraph of the docstring of the function that makes
   the correction, so it is written once), then its check **before and after side by side**
   (`checks.side_by_side`), then what the step printed.

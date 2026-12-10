@@ -11,6 +11,7 @@ from microsim.cohort.fit import (
     FIRST_YEAR,
     MIN_GAP_YEARS,
     REGULAR_DRINKER,
+    STAYS_ON,
     addStartColumnsCurrent,
     asSpec,
     buildPairs,
@@ -20,6 +21,7 @@ from microsim.cohort.fit import (
     fitARCategories,
     fitARStraightAge,
     fitCountChain,
+    fitOnsetChain,
     fitProbitCategories,
     fitProbitChain,
     lagName,
@@ -202,4 +204,28 @@ def fit_models(imputedData):
     amount["coefficient_standard_errors"]["newDrinker"] = float("nan")
     currentSpecs["alcoholAmount"] = amount
 
+    # AFib: for people without it, the chance of having it next year. Nobody in the cohorts is
+    # without AFib at a visit after having it, so it is permanent: only pairs starting without
+    # it are used, and the own last value gets the coefficient that keeps it on. Age: a line
+    # whose slope changes at AFIB_AGE_KNOT (the rise slows at the oldest ages), each age term
+    # also times gender (the gap between men and women narrows with age)
+    fit = fitOnsetChain(afibPairs(currentData), "afib", [AFIB_AGE_KNOT], byGender=True)
+    co = {k: float(x) for k, x in fit["beta"].items() if not k.startswith("study_")}
+    # +0.5: microsim turns on when predictor + noise > 0.5
+    co["Intercept"] += float(
+        0.5 + sum(fit["studyShare"][s] * fit["beta"][s] for s in fit["studyNames"])
+    )
+    co[lagName("afib")] = STAYS_ON
+    currentSpecs["afib"] = asSpec(co, 1.0)
+
     return currentSpecs
+
+
+AFIB_AGE_KNOT = 75
+
+
+def afibPairs(currentData):
+    """The pairs of visits the AFib model is fit on: AFib recorded at both, without it at the
+    first. currentData: a table with the start columns (fit.addStartColumnsCurrent)."""
+    p = buildPairs(currentData, "afib")
+    return p[p[lagName("afib")] == 0].reset_index(drop=True)

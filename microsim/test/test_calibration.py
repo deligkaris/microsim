@@ -9,7 +9,7 @@ from microsim.calibration import (
     _age_group_midpoint,
 )
 from microsim.outcomes.outcome import OutcomeType
-from microsim.outcomes.reference import Reference
+from microsim.reference import GBD
 from microsim.outcomes.cv_model import CVPrevalenceModel
 from microsim.outcomes.stroke_partition_model import StrokePrevalenceModel
 from microsim.risk_factors.gender import NHANESGender
@@ -34,7 +34,7 @@ class TestCalibrationFits(unittest.TestCase):
 
     def test_cv_fit_reproduces_reference_rates(self):
         coefficients = fit_cv_prevalence()
-        reference = Reference.prevalence[OutcomeType.CARDIOVASCULAR.value]
+        reference = GBD.prevalence[OutcomeType.CARDIOVASCULAR.value]
         for gender in NHANESGender:
             c = coefficients[gender]
             for group, rate in reference[gender.name.lower()].items():
@@ -45,7 +45,7 @@ class TestCalibrationFits(unittest.TestCase):
         # the realized stroke prevalence is the CV probability times the fitted conditional
         cvCoefficients = fit_cv_prevalence()
         strokeCoefficients = fit_stroke_prevalence(cvCoefficients=cvCoefficients)
-        reference = Reference.prevalence[OutcomeType.STROKE.value]
+        reference = GBD.prevalence[OutcomeType.STROKE.value]
         for gender in NHANESGender:
             cv, stroke = cvCoefficients[gender], strokeCoefficients[gender]
             for group, rate in reference[gender.name.lower()].items():
@@ -80,8 +80,8 @@ class TestCalibrationFits(unittest.TestCase):
             error = 0.0
             for gender in NHANESGender:
                 cv, stroke = CV._coefficients[gender], Stroke._coefficients[gender]
-                strokeRates = Reference.prevalence[OutcomeType.STROKE.value][gender.name.lower()]
-                miRates = Reference.prevalence[OutcomeType.MI.value][gender.name.lower()]
+                strokeRates = GBD.prevalence[OutcomeType.STROKE.value][gender.name.lower()]
+                miRates = GBD.prevalence[OutcomeType.MI.value][gender.name.lower()]
                 for group in strokeRates:
                     mid = _age_group_midpoint(group)
                     pCv = expit(cv["Intercept"] + cv["age"] * mid + math.log(sCv))
