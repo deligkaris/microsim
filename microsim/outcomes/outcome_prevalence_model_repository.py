@@ -26,8 +26,9 @@ from microsim.outcomes.cognition_model_repository import CognitionPrevalenceMode
 #                                      # AgeScope(65, None), NHANES 1999, 2026-05-15
 DEFAULT_PREVALENCE_RISK_SCALING: dict[OutcomeType, float] = {
     # CV and STROKE are a pair from calibration.fit_prevalence_scaling_to_stroke_mi: joint
-    # least squares to the GBD stroke and MI rates in GBD.prevalence (ages 50-74, USA,
-    # 1999), 2026-08-28. Under them seeded CV sits at the GBD stroke+MI level (the MI
+    # least squares to the GBD stroke and MI prevalence for the USA in 1999 (ages 50-74),
+    # 2026-08-28. Those figures are no longer kept (GBD.prevalence now holds 2019); to be
+    # refit. Under them seeded CV sits at the GBD stroke+MI level (the MI
     # partition forces stroke + MI = CV), not the GBD all-CVD level the coefficients target.
     OutcomeType.CARDIOVASCULAR: 0.3474,
     OutcomeType.STROKE: 2.4466,

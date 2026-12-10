@@ -196,3 +196,4 @@ microsim/.DS_Store
 microsim/nhanes/raw/
 microsim/nhanes/built/
 microsim/cohort/built/
+microsim/reference/gbd_files/

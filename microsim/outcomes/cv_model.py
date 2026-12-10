@@ -200,9 +200,10 @@ class CVPrevalenceModel(OutcomePrevalenceBase):
 
     _outcomeType = OutcomeType.CARDIOVASCULAR
 
-    # Per-gender OLS fit of logit(prevalence) on age-group midpoints to the GBD rates in
-    # GBD.prevalence[cv] (ages 50-74, USA, 1999); max residual 0.008, 2026-08-28.
-    # Regenerate with calibration.fit_cv_prevalence; test_calibration enforces agreement.
+    # Per-gender OLS fit of logit(prevalence) on age-group midpoints to GBD cardiovascular
+    # prevalence for the USA in 1999 (ages 50-74); max residual 0.008, 2026-08-28.
+    # Those figures are no longer kept (GBD.prevalence now holds 2019). To be refit with
+    # calibration.fit_cv_prevalence; test_calibration will enforce agreement again after that.
     _coefficients = {
         NHANESGender.MALE: {"Intercept": -6.7306, "age": 0.09978},
         NHANESGender.FEMALE: {"Intercept": -6.7626, "age": 0.09176},

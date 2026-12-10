@@ -1,18 +1,35 @@
 import numpy as np
-from scipy.optimize import least_squares
+from scipy.optimize import brentq, least_squares
 from scipy.special import logit, expit
 
+from microsim.common.data_loader import load_model_spec
 from microsim.outcomes.outcome import OutcomeType
 from microsim.reference import GBD
 from microsim.outcomes.cv_model import CVPrevalenceModel
 from microsim.outcomes.stroke_partition_model import StrokePrevalenceModel
 from microsim.risk_factors.gender import NHANESGender
+from microsim.risk_factors.risk_factor import DynamicRiskFactorsType
 
 """Analytic fits of prevalence model coefficients to the external reference rates in
    GBD.prevalence. Workflow: update GBD.prevalence, run the fit, bake the
    returned values into the model's _coefficients; test_calibration enforces agreement.
    Distinct from PopulationFactory.calibrate_prevalence, which empirically root-finds a
-   riskScaling on a constructed population."""
+   riskScaling on a constructed population.
+
+   STATUS 2026-12-10: GBD.prevalence now holds the figures for 2019. The coefficients in the
+   models are still the fits to the 1999 figures (no longer kept), so the fits here do not
+   return them until the models are refit; the tests that enforce agreement are off until then.
+   GBD has no separate MI figures: ischemic heart disease stands in for MI."""
+
+# the age groups the fits use, as the 1999 fits did
+FIT_AGE_GROUPS = ["50-54", "55-59", "60-64", "65-69", "70-74"]
+MI_REFERENCE = "ischemicHeartDisease"
+
+
+def _reference(name):
+    """GBD.prevalence of a condition, {sex: {age group: share}}, for the age groups of the fits."""
+    table = GBD.prevalence[name]
+    return {sex: {group: byAge[group] for group in FIT_AGE_GROUPS} for sex, byAge in table.items()}
 
 
 def _age_group_midpoint(group):
@@ -33,7 +50,7 @@ def _fit_logit_linear(ratesByAgeGroup):
 def fit_cv_prevalence():
     """Fits CVPrevalenceModel._coefficients to the GBD CV rates in GBD.prevalence,
     per gender."""
-    reference = GBD.prevalence[OutcomeType.CARDIOVASCULAR.value]
+    reference = _reference(OutcomeType.CARDIOVASCULAR.value)
     return {gender: _fit_logit_linear(reference[gender.name.lower()]) for gender in NHANESGender}
 
 
@@ -45,7 +62,7 @@ def fit_stroke_prevalence(cvCoefficients=None):
     refit before this whenever the CV rates change."""
     if cvCoefficients is None:
         cvCoefficients = CVPrevalenceModel._coefficients
-    reference = GBD.prevalence[OutcomeType.STROKE.value]
+    reference = _reference(OutcomeType.STROKE.value)
     coefficients = dict()
     for gender in NHANESGender:
         rates = reference[gender.name.lower()]
@@ -73,8 +90,8 @@ def fit_prevalence_scaling_to_stroke_mi(verbose=True):
     Closed-form since both models use only age and gender: least squares over
     (ln sCv, ln sStroke) on the 20 stroke and MI cells.
     Returns {OutcomeType.CARDIOVASCULAR: sCv, OutcomeType.STROKE: sStroke}."""
-    strokeReference = GBD.prevalence[OutcomeType.STROKE.value]
-    miReference = GBD.prevalence[OutcomeType.MI.value]
+    strokeReference = _reference(OutcomeType.STROKE.value)
+    miReference = _reference(MI_REFERENCE)
 
     cells = []  # (cvLp, strokeLp, strokeTarget, miTarget) per gender and age group
     for gender in NHANESGender:
@@ -119,3 +136,58 @@ def fit_prevalence_scaling_to_stroke_mi(verbose=True):
             )
 
     return {OutcomeType.CARDIOVASCULAR: sCv, OutcomeType.STROKE: sStroke}
+
+
+def afib_prevalence_reference(age, gender):
+    """GBD.prevalence of AFib for each of the given ages and genders (NHANESGender values): the
+    share of the person's gender and 5-year age group; 0 where GBD has no figure."""
+    shares = GBD.prevalence[DynamicRiskFactorsType.AFIB.value]
+    out = []
+    for a, g in zip(age, gender):
+        low = int(min(5 * (a // 5), 95))
+        group = "95+" if low == 95 else f"{low}-{low + 4}"
+        out.append(shares["male" if g == NHANESGender.MALE else "female"].get(group, 0.0))
+    return np.array(out)
+
+
+def afib_prevalence_linear_predictor(coefficients, df):
+    """The linear predictor of the AFib prevalence spec (cohort/afib_prevalence.py) for the rows
+    of an NHANES dataframe with microsim's column names, without any intercept shift."""
+    age, gender = df["age"].to_numpy(float), df["gender"].to_numpy(float)
+    race, smoking = df["raceEthnicity"].to_numpy(int), df["smokingStatus"].to_numpy(int)
+    values = {
+        "Intercept": 1.0,
+        "gender": gender,
+        "age": age,
+        "squareAge": age**2,
+        "age#gender": age * gender,
+        "squareAge#gender": age**2 * gender,
+        "anyAntiHypertensive": (df["antiHypertensiveCount"].to_numpy(float) > 0) * 1.0,
+        **{f"smokingStatus[T.{level}]": (smoking == level) * 1.0 for level in (1, 2)},
+        **{f"raceEthnicity[T.{level}]": (race == level) * 1.0 for level in (3, 4, 5)},
+    }
+    return sum(coefficient * values[name] for name, coefficient in coefficients.items())
+
+
+AFIB_SHIFT_YEAR = 2017  # the NHANES survey year closest to the year of the GBD figures
+
+
+def fit_afib_prevalence_shift(year=AFIB_SHIFT_YEAR):
+    """The number added to the intercept of the AFib prevalence spec (fit on the cohorts, whose
+    level is too low) so that the survey-weighted share of NHANES adults of the given year with
+    AFib equals the share GBD.prevalence implies for their age and gender mix. Exact arithmetic
+    on the NHANES file, no simulation. Bake the result into AFibPrevalenceModel._interceptShift;
+    test_calibration enforces agreement."""
+    from microsim.population.population_factory import PopulationFactory
+
+    df = PopulationFactory.get_nhanesDf()
+    df = df[(df["year"] == year) & (df["age"] >= 18)]
+    weights = df["WTINT2YR"].to_numpy(float)
+    spec = load_model_spec("afibPrevalenceCohortModel")
+    lp = afib_prevalence_linear_predictor(spec["coefficients"], df)
+    target = np.average(
+        afib_prevalence_reference(df["age"].to_numpy(), df["gender"].to_numpy()), weights=weights
+    )
+    return float(
+        brentq(lambda shift: np.average(expit(lp + shift), weights=weights) - target, -10, 10)
+    )

@@ -117,10 +117,11 @@ class StrokePrevalenceModel(OutcomePrevalenceBase):
 
     _outcomeType = OutcomeType.STROKE
 
-    # Per-gender OLS fit of logit(q) on age-group midpoints, where q is the GBD stroke rate in
-    # GBD.prevalence[stroke] (ages 50-74, USA, 1999) divided by the CVPrevalenceModel
+    # Per-gender OLS fit of logit(q) on age-group midpoints, where q is the GBD stroke
+    # prevalence for the USA in 1999 (ages 50-74) divided by the CVPrevalenceModel
     # probability; realized prevalence within 0.0015 of GBD in every cell, 2026-08-28.
-    # Regenerate with calibration.fit_stroke_prevalence; test_calibration enforces agreement.
+    # Those figures are no longer kept (GBD.prevalence now holds 2019). To be refit with
+    # calibration.fit_stroke_prevalence; test_calibration will enforce agreement again after that.
     _coefficients = {
         NHANESGender.MALE: {"Intercept": -2.1429, "age": 0.00303},
         NHANESGender.FEMALE: {"Intercept": -1.0932, "age": -0.00938},

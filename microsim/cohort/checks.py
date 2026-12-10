@@ -345,6 +345,19 @@ def afib_fit_by_age(p, spec):
     return g.mean().round(2).assign(pairs=g.size())
 
 
+def afib_prevalence_fit(visits, fitted):
+    """The baseline AFib model against the visits it was fit on (afib_prevalence.py): percent
+    with AFib by sex and age, observed and as fitted (with each study's own level)."""
+    d = pd.DataFrame(
+        {"observed": 100 * visits.hasAfib.to_numpy(float), "model": 100 * np.asarray(fitted)}
+    )
+    sex = np.where(visits.gender.to_numpy(float) == 1, "men", "women")
+    g = d.groupby(
+        [sex, pd.cut(visits.age, AFIB_RATE_BANDS, right=False).to_numpy()], observed=False
+    )
+    return g.mean().round(2).assign(visits=g.size())
+
+
 RF = [
     "sbp",
     "dbp",

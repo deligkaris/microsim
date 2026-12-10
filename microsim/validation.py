@@ -18,7 +18,7 @@ from microsim.trials.trial_outcome_assessor_factory import TrialOutcomeAssessorF
 from microsim.trials.trial_outcome_assessor import AnalysisType
 from microsim.trials.trial_type import TrialType
 from microsim.outcomes.outcome import OutcomeType
-from microsim.reference import GBD, AFibPublished, Burke2024, Kantor2015
+from microsim.reference import GBD, Burke2024, Kantor2015
 
 
 class Validation:
@@ -77,8 +77,10 @@ class Validation:
     def nhanes_baseline_pop():
         """This function performs the simulation for the validation of the creation of the
         population (baseline models only).
-        Returns {"2007": metrics, "2013Hypertension": metrics}, the Table 2 quantities of each of
-        the two populations (see _baseline_metrics), for print_baseline_pop_with_burke2024."""
+        Returns {"2007": metrics, "2013Hypertension": metrics, "afib2017": table}: the Table 2
+        quantities of each of the two populations (see _baseline_metrics), for
+        print_baseline_pop_with_burke2024, and AFib by age and gender in NHANES 2017 as created
+        against GBD (afib_prevalence_at_baseline)."""
         print("\nVALIDATION OF BASELINE SIMULATED POPULATION")
         print("2007 Nhanes")
         popSize = 100000
@@ -105,7 +107,15 @@ class Validation:
             n=popSize, year=2013, personFilters=pf, nhanesWeights=True, distributions=False
         )
         pop.print_baseline_summary()
-        return {"2007": metrics2007, "2013Hypertension": Validation._baseline_metrics(pop)}
+        metrics2013 = Validation._baseline_metrics(pop)
+        # AFib is not in NHANES: the baseline AFib model against GBD 2019, on the survey year
+        # closest to it
+        print("2017 Nhanes, AFib")
+        pop = PopulationFactory.get_nhanes_population(
+            n=popSize, year=2017, personFilters=None, nhanesWeights=True, distributions=False
+        )
+        afib = Validation.afib_prevalence_at_baseline(pop)
+        return {"2007": metrics2007, "2013Hypertension": metrics2013, "afib2017": afib}
 
     # --- over time validation by group (nhanes_over_time_by_group) ---
     overTimePopSize = 100000
@@ -409,10 +419,11 @@ class Validation:
         that path
         distributions applies to both the simulated 1999 population and the NHANES 2017 comparison
         population
-        Returns {"simSummary", "nhanesSummary", "cvRates", "dementiaIncidence", "byGroup"}: the
-        last-wave distribution summary of the advanced population and of the NHANES comparison
-        population, the standardized CV rates and the dementia incidence, for
-        print_over_time_with_burke2024, and the table of nhanes_over_time_by_group."""
+        Returns {"simSummary", "nhanesSummary", "cvRates", "dementiaIncidence", "byGroup",
+        "afibIncidence"}: the last-wave distribution summary of the advanced population and of the
+        NHANES comparison population, the standardized CV rates and the dementia incidence, for
+        print_over_time_with_burke2024, the table of nhanes_over_time_by_group, and the new AFib
+        cases against GBD (afib_incidence)."""
         pop, nhanesPop = Validation.nhanes_over_time_pops(
             nWorkers, distributions, startYear, endYear
         )
@@ -429,8 +440,11 @@ class Validation:
         byGroup = Validation.nhanes_over_time_by_group(
             pop, nhanesPop, startYear=startYear, endYear=endYear
         )
+        print("\nVALIDATION OF NEW AFIB CASES AGAINST GBD (NHANES has no AFib)")
+        afibIncidence = Validation.afib_incidence(pop)
         return {
             "byGroup": byGroup,
+            "afibIncidence": afibIncidence,
             "simSummary": pop.get_summary_at_index(-1),
             "nhanesSummary": nhanesPop.get_summary_at_index(-1),
             "cvRates": cvRates,
@@ -695,10 +709,7 @@ class Validation:
 
         build(os.path.expanduser(dataDir), checksOnly="imputed", allChecks=allChecks)
 
-    # AFib by age: the age groups, and the percent of the pooled cohort visits with AFib in each
-    # (our own result, from the data the yearly AFib model is fit on, microsim/cohort)
     afibAgeGroups = [(18, 40), (40, 50), (50, 60), (60, 70), (70, 80), (80, 200)]
-    afibCohortPrevalence = [0.0, 0.2, 0.8, 2.7, 7.0, 15.4]
 
     @staticmethod
     def _gbd_afib(table, age, gender):
@@ -712,81 +723,51 @@ class Validation:
         return 100 * np.mean([shares[sex].get(label, 0.0) for sex, label in zip(sexes, labels)])
 
     @staticmethod
-    def afib_by_age(years=18, popSize=100000, nWorkers=5):
-        """Advances NHANES 1999 adults and prints the share with AFib by age group at the start
-        (set by the starting AFib model) and after years, next to: the cohorts the yearly AFib
-        model is fit on, GBD 2019 (for the age and sex mix of the simulated people at the end) and
-        published US figures of the 1990s (AFibPublished). NHANES has no AFib.
-        Returns the table, in percent."""
-        pop = PopulationFactory.get_nhanes_population(
-            n=popSize, year=1999, personFilters=None, nhanesWeights=True, distributions=False
-        )
-        pop.advance_parallel(years, None, nWorkers)
-        groups = Validation.afibAgeGroups
+    def _afib_table(age, gender, value, reference, scale):
+        """By age group, for men and for women: the GBD figure for the age and gender mix of the
+        rows (reference: GBD.prevalence or GBD.incidence) next to the mean of value, both times
+        scale. age, gender, value: one entry per person (or per person and year)."""
+        table = {}
+        for sex, code in (("men", NHANESGender.MALE.value), ("women", NHANESGender.FEMALE.value)):
+            simulated, gbd = [], []
+            for low, high in Validation.afibAgeGroups:
+                here = (age >= low) & (age < high) & (gender == code)
+                simulated.append(scale * value[here].mean() if here.any() else np.nan)
+                gbd.append(
+                    scale / 100 * Validation._gbd_afib(reference, age[here], gender[here])
+                    if here.any()
+                    else np.nan
+                )
+            table[f"{sex}, GBD 2019"], table[f"{sex}, simulation"] = gbd, simulated
+        labels = [Validation._age_group_label(low, high) for low, high in Validation.afibAgeGroups]
+        return pd.DataFrame(table, index=labels)
 
-        def by_group(index, measure):
-            """measure(age, gender, afib) of the people alive at index, for each age group."""
-            alive = [person for person in pop._people if person.is_alive_at_index(index)]
-            age = np.array([person._age[index] for person in alive])
-            gender = np.array([int(person._gender) for person in alive])
-            afib = np.array([float(person._afib[index]) for person in alive])
-            out = []
-            for low, high in groups:
-                here = (age >= low) & (age < high)
-                out.append(measure(age[here], gender[here], afib[here]) if here.any() else np.nan)
-            return out
-
-        table = pd.DataFrame(
-            {
-                "cohorts": Validation.afibCohortPrevalence,
-                "GBD 2019": by_group(
-                    -1, lambda age, gender, afib: Validation._gbd_afib(GBD.prevalence, age, gender)
-                ),
-                "published": [AFibPublished.byAgeGroup.get(group) for group in groups],
-                "start": by_group(0, lambda age, gender, afib: 100 * afib.mean()),
-                f"after {years} y": by_group(-1, lambda age, gender, afib: 100 * afib.mean()),
-            },
-            index=[Validation._age_group_label(low, high) for low, high in groups],
-            dtype=float,
-        )
-        print("\nShare with AFib by age group (%)")
+    @staticmethod
+    def afib_prevalence_at_baseline(pop):
+        """The baseline AFib model against GBD 2019: percent with AFib by age group and gender
+        in a population as created, before any year is simulated. This is the only clean check
+        of that model: it acts once, when a person is created, and nobody enters a simulated
+        population later. NHANES has no AFib, so GBD is the comparison. Returns the table."""
+        age = np.array([person._age[0] for person in pop._people])
+        gender = np.array([int(person._gender) for person in pop._people])
+        afib = np.array([float(person._afib[0]) for person in pop._people])
+        table = Validation._afib_table(age, gender, afib, GBD.prevalence, 100)
+        print("\nShare with AFib when the population is created, by age group (%)")
         print(table.round(1).to_string(na_rep="-"))
         return table
 
     @staticmethod
-    def afib_incidence_by_age(years=18, popSize=100000, nWorkers=5):
-        """Advances NHANES 1999 adults and prints the new AFib cases per 100,000 people a year by
-        age group and sex over the simulated years, next to GBD.incidence (2019) for the same age
-        and sex mix. As in GBD, the people already with AFib are in the denominator.
-        Returns the table."""
-        pop = PopulationFactory.get_nhanes_population(
-            n=popSize, year=1999, personFilters=None, nhanesWeights=True, distributions=False
-        )
-        pop.advance_parallel(years, None, nWorkers)
+    def afib_incidence(pop):
+        """The yearly AFib model against GBD 2019: new AFib cases per 100,000 people a year by
+        age group and gender over the simulated years of an advanced population. As in GBD, the
+        people already with AFib are in the denominator. Returns the table."""
         rows = []  # one per person and simulated year the person started alive
         for person in pop._people:
             afib = np.array(person._afib, dtype=float)
             for i in range(1, len(afib)):
                 rows.append((person._age[i - 1], int(person._gender), afib[i] - afib[i - 1]))
         age, gender, new = (np.array(column) for column in zip(*rows))
-        table = {}
-        for sex, code in (("men", NHANESGender.MALE.value), ("women", NHANESGender.FEMALE.value)):
-            simulated, reference = [], []
-            for low, high in Validation.afibAgeGroups:
-                here = (age >= low) & (age < high) & (gender == code)
-                simulated.append(1e5 * new[here].mean() if here.any() else np.nan)
-                reference.append(
-                    1e3 * Validation._gbd_afib(GBD.incidence, age[here], gender[here])
-                    if here.any()
-                    else np.nan
-                )
-            table[f"{sex}, GBD 2019"], table[f"{sex}, simulation"] = reference, simulated
-        table = pd.DataFrame(
-            table,
-            index=[
-                Validation._age_group_label(low, high) for low, high in Validation.afibAgeGroups
-            ],
-        )
+        table = Validation._afib_table(age, gender, new, GBD.incidence, 1e5)
         print("\nNew AFib cases per 100,000 people a year, by age group")
         print(table.round(0).to_string(na_rep="-"))
         return table

@@ -190,10 +190,10 @@ shares, `Kantor2015`.
 the cohort models (each correction with its explanation and its check before and after, then the
 imputation) and saves them as `cohort/built/checks/report.txt` and `report.html`; see `microsim/cohort/claude.md`.
 
-`Validation.afib_by_age()` advances NHANES 1999 adults and prints the share with AFib by age group at the
-start and at the end, next to the cohorts the AFib model is fit on, GBD 2019 and published US figures;
-`Validation.afib_incidence_by_age()` prints the new cases per 100,000 a year by age and sex next to GBD.
-NHANES has no AFib.
+AFib is not in NHANES, so it is compared with GBD 2019, in two places. `nhanes_baseline_pop` prints the
+share with AFib by age and gender in NHANES 2017 as created (`Validation.afib_prevalence_at_baseline`): the
+check of the baseline AFib model, which acts only when a person is created. `nhanes_over_time` prints the new
+cases per 100,000 a year by age and gender (`Validation.afib_incidence`): the check of the yearly model.
 
 **For clinical trial simulations with multiple arms and statistical comparisons, see `microsim/trials/claude.md`**
 

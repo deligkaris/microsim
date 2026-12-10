@@ -1,6 +1,6 @@
 # Cohort Models Build
 
-Fits the 17 cohort models microsim uses (`data/*CohortModelSpec.json`) from two files of pooled
+Fits the 18 cohort models microsim uses (`data/*CohortModelSpec.json`) from two files of pooled
 cohort data: ARIC, CARDIA, CHS, FOS, MESA and NOMAS, one row per person and visit.
 
 **The data is private.** `combinedCohort.dta` and `meds.dta` are never in the repo; the code reads
@@ -21,8 +21,6 @@ poetry run build-cohort-models --data <folder> --install           # also copies
 
 - `built/` (specs, and the check plots) is ignored by git.
 - The imputation has a fixed seed (`impute.SEED`), so the same files give the same models.
-- The starting AFib model (who has AFib at the start of a simulation, `risk_factors/afib_model.py`) is
-  not fit here.
 
 ## The steps
 
@@ -34,7 +32,7 @@ poetry run build-cohort-models --data <folder> --install           # also copies
 | 2. Correct | `corrections.py` | one function per data issue; then the limits and the table with microsim's names |
 | 3. Impute | `impute.py` | MICE, 20 cycles |
 | 4. Prepare | `prepare.py` | measured-or-imputed flags, last value and history mean columns |
-| 5. Fit | `fit.py`, `models.py` | the fit functions; the settings and fits of the 17 models |
+| 5. Fit | `fit.py`, `models.py`, `afib_prevalence.py` | the fit functions; the settings and fits of the 17 yearly models; the baseline AFib model |
 | 6. Export | `build.py` | one spec file per model |
 
 ### 1. Load
@@ -83,6 +81,24 @@ The reason and the sources of each correction are in the function's docstring.
   adopted: in a simulation prevalence ran to 36% at 80+ (probably because simulated deaths do not
   depend on AFib, not checked).
 
+### Baseline AFib (`afib_prevalence.py`): who has AFib when a person is created
+Every step of this derivation is code in the repository:
+
+| Step | Where | What it does |
+|---|---|---|
+| 1. The visits | `afib_prevalence.prevalence_visits` | the visits of the prepared table with AFib recorded |
+| 2. The fit | `afib_prevalence.fit_afib_prevalence`, `to_spec` | logistic regression; study averaged out; written as `afibPrevalenceCohortModelSpec.json` |
+| 3. The level | `calibration.fit_afib_prevalence_shift` | the shift of the intercept at which NHANES 2017 adults have the AFib share GBD prevalence implies for their age and gender mix |
+| 4. In the simulation | `risk_factors/afib_model.py` | `AFibPrevalenceModel` = the spec + the shift (`_interceptShift`); `test_afib_prevalence_model` checks the shift equals step 3 |
+
+- Form: age and age squared, each also times gender; gender; race; smoking; on BP medication. The reasons,
+  including why SBP, BMI and DBP are left out, are in the module docstring.
+- To change the form: edit `afib_prevalence._design`, rebuild and install the spec, rerun
+  `fit_afib_prevalence_shift()` and put its result in `AFibPrevalenceModel._interceptShift`; a new term
+  also needs an input in `afib_model.py` and in `calibration.afib_prevalence_linear_predictor`.
+- The cohorts supply the pattern only: the shift (+0.44 on the logit scale, odds x 1.6) corrects their
+  level, which is low because AFib is undercounted at visits.
+
 ## Checks
 
 `--checks` tells the story of the data work in order, printed and saved as `built/checks/report.txt`
@@ -91,7 +107,8 @@ printed at the end. `Validation.cohort_data(<folder>)` (`validation.py`) does th
 nothing; it equals `--checks-only imputed`.
 
 - One section per step: the data, each correction, AFib (what its model is fit on), the far-out values,
-  the imputation and, after a fit, the AFib model against the cohort pairs.
+  the imputation and, after a fit, the yearly AFib model against the cohort pairs and the baseline AFib
+  model against the visits.
 - A section has the step's explanation (the first paragraph of the docstring of the function that makes
   the correction, so it is written once), then its check **before and after side by side**
   (`checks.side_by_side`), then what the step printed.

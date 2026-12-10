@@ -58,17 +58,21 @@ The framework supports multiple statistical model types for risk factor predicti
 
 2. **Logistic Models**: `LogisticRiskFactorModel`
    - For binary outcomes
-   - Used for: Afib, PVD, smoking status transitions
+   - Used for: AFib at baseline (`afib_model.py`)
 
-3. **Cox Proportional Hazards**: `CoxRiskFactorModel`
+3. **Probit Models**: `ProbitRiskFactorModel`
+   - Yearly on/off models: on when the score plus standard normal noise is above 0.5
+   - Used for: statin, physical activity, AFib (yearly), and the on/off parts of BP medication and alcohol
+
+4. **Cox Proportional Hazards**: `CoxRiskFactorModel`
    - For time-to-event outcomes
    - Used for: First occurrence of conditions
 
-4. **Specialized Models** (live in `risk_factors/`, not `regression_models/`):
+5. **Specialized Models** (live in `risk_factors/`, not `regression_models/`):
    - `NHANESLinearRiskFactorModel` (`nhanes_linear_risk_factor_model.py`): legacy NHANES pickle-based linear model
    - `LogLinearRiskFactorModel` (`log_linear_risk_factor_model.py`): log-transformed variant of `NHANESLinearRiskFactorModel`
 
-`LinearRiskFactorModel`, `LogisticRiskFactorModel`, and `CoxRiskFactorModel` are in `microsim/regression_models/`.
+`LinearRiskFactorModel`, `LogisticRiskFactorModel`, `ProbitRiskFactorModel` and `CoxRiskFactorModel` are in `microsim/regression_models/`.
 
 ### Model Specification Files
 
@@ -144,6 +148,12 @@ run). Open issues:
 - A1c: share at 6.5+ is 16.6% vs 13.7%
 - BP medication slightly high in people 66+
 - default treatments do not act on the risk factors (statin on LDL, BP medication on SBP/DBP)
+- AFib (not in NHANES; compared with GBD 2019). The yearly model, `Validation.afib_incidence`, printed
+  by `nhanes_over_time`: new cases at ages 80+ are about twice GBD (men 1,350-1,500 vs 750 per 100,000 a
+  year, women 1,100-1,180 vs 645); up to age 79 within about 25%. The cohorts keep rising with age where
+  GBD's incidence falls after 75-79; which is right is open. The baseline model,
+  `Validation.afib_prevalence_at_baseline`, printed by `nhanes_baseline_pop`: within about 1.5 points
+  of GBD by age and gender in NHANES 2017.
 - alcohol: regular drinkers 33% vs 36%; 12 points low in Black and Hispanic adults; the cohorts
   record few amounts under 1 drink a week and NHANES many, so compare the share at 1+ a week
 
@@ -155,7 +165,7 @@ run). Open issues:
 - `initialization_model_repository.py`: `InitializationModelRepository` — seeds PVD, AFIB, WAIST, EDUCATION, ALCOHOL, MODALITY at Person construction
 - Individual model files:
   - `age_model.py`: Age progression
-  - `afib_model.py`: Atrial fibrillation at baseline (who has it at the start; the yearly model is the AFib cohort spec)
+  - `afib_model.py`: Atrial fibrillation at baseline: a logistic model fit on the cohort visits (age, gender, race, smoking, on BP medication) with its intercept shifted to the GBD level; derivation in `cohort/claude.md`. The yearly model is the AFib cohort spec
   - `pvd_model.py`: Peripheral vascular disease
   - `waist_model.py`: Waist circumference
   - `alcohol_model.py`: Alcohol consumption at baseline (initialization; the yearly model is the two alcohol cohort specs)

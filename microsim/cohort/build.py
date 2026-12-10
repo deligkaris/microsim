@@ -10,6 +10,7 @@ import shutil
 
 import pandas as pd
 
+from microsim.cohort import afib_prevalence as P
 from microsim.cohort import checks as K
 from microsim.cohort import corrections as C
 from microsim.cohort.impute import impute
@@ -366,6 +367,9 @@ def build(dataDir, folder=None, checks=False, checksOnly=None, allChecks=False):
         return None
 
     currentSpecs = fit_models(imputedData)
+    afibVisits = P.prevalence_visits(imputedData)
+    afibPrevalence = P.fit_afib_prevalence(afibVisits)
+    currentSpecs["afibPrevalence"] = P.to_spec(afibPrevalence)
     if checks:
         report.section(
             "AFib model against the cohorts",
@@ -374,21 +378,27 @@ def build(dataDir, folder=None, checks=False, checksOnly=None, allChecks=False):
         )
         pairs = afibPairs(addStartColumnsCurrent(imputedData))
         report.table("by sex and age", K.afib_fit_by_age(pairs, currentSpecs["afib"]))
+        report.section("AFib at the start (the baseline model)", P.__doc__)
+        report.table(
+            "percent of visits with AFib by sex and age: observed, and as the model fits them",
+            K.afib_prevalence_fit(afibVisits, afibPrevalence["fitted"]),
+        )
         _finish(report)
     os.makedirs(folder, exist_ok=True)
     for name, spec in currentSpecs.items():
         RegressionModel(**spec).write_json(os.path.join(folder, spec_file_name(name)))
 
     def lastValue(c):
-        """Name of the own last value coefficient of a spec."""
-        return [k for k in c if k.startswith(("lag", "logLag", "shiftLogLag"))][0]
+        """The own last value coefficient of a spec; none for a model of the starting state."""
+        names = [k for k in c if k.startswith(("lag", "logLag", "shiftLogLag"))]
+        return c[names[0]] if names else float("nan")
 
     print(
         pd.DataFrame(
             {
                 name: {
                     "terms": len(s["coefficients"]),
-                    "own last value": s["coefficients"][lastValue(s["coefficients"])],
+                    "own last value": lastValue(s["coefficients"]),
                     "yearly noise SD": s["residual_standard_deviation"],
                 }
                 for name, s in currentSpecs.items()
