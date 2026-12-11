@@ -127,7 +127,7 @@ Populations manage collections of Person instances with two execution modes:
 ### Model Types and Implementations
 
 **Risk Factor Models:**
-See `microsim/risk_factors/claude.md` for detailed documentation on risk factor model types (Linear, Logistic, Cox, specialized models) and implementations.
+See `microsim/risk_factors/claude.md` for detailed documentation on risk factor model types (Linear, Logistic, Probit) and implementations.
 
 **Outcome Models:**
 See `microsim/outcomes/claude.md` for detailed outcome model documentation.

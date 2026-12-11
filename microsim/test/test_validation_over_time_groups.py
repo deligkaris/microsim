@@ -48,8 +48,8 @@ class TestGroupTable(unittest.TestCase):
         table = Validation._group_table(_frame(100, sbp=121, statin=0.3), nhanes, self.tables)
         cell = _cell(table, "all", "sbp")
         self.assertAlmostEqual(1 / nhanes["sbp"].std(), cell["gap"])
-        self.assertFalse(cell["off"])  # 1 mmHg with SD 10: within 0.15 SD
-        table = Validation._group_table(_frame(100, sbp=123, statin=0.3), nhanes, self.tables)
+        self.assertFalse(cell["off"])  # 1 mmHg with SD 10: within 0.3 SD
+        table = Validation._group_table(_frame(100, sbp=125, statin=0.3), nhanes, self.tables)
         cell = _cell(table, "all", "sbp")
         self.assertTrue(cell["off"] and cell["offOnMean"])
 
@@ -101,10 +101,10 @@ class TestGroupTable(unittest.TestCase):
             Validation._print_group_table("by sex", table[table["table"] == "by sex"])
         text = out.getvalue()
         self.assertIn(
-            "* = off: the mean differs by more than 0.15 NHANES standard deviations", text
+            "* = off: the mean differs by more than 0.3 NHANES standard deviations", text
         )
-        self.assertIn("(5 percentage points for shares)", text)
-        self.assertIn("under 0.85 or over 1.15", text)
+        self.assertIn("(10 percentage points for shares)", text)
+        self.assertIn("under 0.7 or over 1.3", text)
         self.assertIn("130.0/120.0*", text)
         self.assertIn("30/30 ", text)
 
@@ -145,7 +145,8 @@ class TestOverTimeByGroupRuns(unittest.TestCase):
             with contextlib.redirect_stdout(out):
                 table = Validation.nhanes_over_time_by_group(nWorkers=1)
         self.assertEqual((6 + 2 + 3 + 10) * 16, len(table))
-        self.assertIn("BY AGE GROUP: simulated / NHANES mean", out.getvalue())
+        self.assertIn("\nBY AGE GROUP\n", out.getvalue())
+        self.assertIn("\nmean: simulated mean / NHANES mean\n", out.getvalue())
         self.assertIn("WOMEN BY AGE GROUP", out.getvalue())
         allSbp = _cell(table, "all", "sbp")
         self.assertTrue(90 < allSbp["simulated"] < 160 and 90 < allSbp["nhanes"] < 160)

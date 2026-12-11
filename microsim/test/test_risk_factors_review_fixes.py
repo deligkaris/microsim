@@ -8,7 +8,6 @@ import math
 import unittest
 
 import numpy as np
-import pandas as pd
 
 from microsim.common.data_loader import load_regression_model
 from microsim.regression_models.linear_risk_factor_model import LinearRiskFactorModel
@@ -21,7 +20,6 @@ from microsim.risk_factors.cohort_risk_model_repository import (
 )
 from microsim.risk_factors.gender import NHANESGender
 from microsim.risk_factors.gfr_equation import GFREquation
-from microsim.risk_factors.nhanes_linear_risk_factor_model import NHANESLinearRiskFactorModel
 from microsim.risk_factors.pvd_model import PVDIncidenceModel
 from microsim.risk_factors.race_ethnicity import RaceEthnicity
 from microsim.risk_factors.risk_factor_bounds import RiskFactorBounds
@@ -61,45 +59,6 @@ class TestAsianRaceHandling(unittest.TestCase):
         asian = _build_person(raceEthnicity=RaceEthnicity.ASIAN)
         model.estimate_next_risk(asian)
         self.assertEqual(RaceEthnicity.ASIAN, asian._raceEthnicity)
-
-    def test_asian_equals_white_in_legacy_nhanes_model(self):
-        params = {
-            "age": 0,
-            "gender": 0,
-            "raceEthnicity[T.2]": 1,
-            "raceEthnicity[T.3]": 5,
-            "raceEthnicity[T.4]": 2,
-            "raceEthnicity[T.5]": 3,
-            "smokingStatus[T.1]": 0,
-            "smokingStatus[T.2]": 0,
-            "sbp": 0,
-            "dbp": 0,
-            "a1c": 0,
-            "hdl": 0,
-            "totChol": 0,
-            "bmi": 0,
-            "Intercept": 10,
-        }
-        model = NHANESLinearRiskFactorModel(params=params, resids=pd.Series(np.zeros(10)))
-
-        def estimate(race):
-            return model.estimate_risk_for_params(
-                60,
-                1,
-                120,
-                80,
-                5.5,
-                50,
-                200,
-                25,
-                race,
-                SmokingStatus.NEVER,
-                rng=np.random.default_rng(0),
-            )
-
-        self.assertEqual(15, estimate(RaceEthnicity.NON_HISPANIC_WHITE))
-        self.assertEqual(15, estimate(RaceEthnicity.ASIAN))
-        self.assertEqual(10, estimate(RaceEthnicity.MEXICAN_AMERICAN))
 
     def test_asian_and_white_persons_advance_identically(self):
         repo = CohortDynamicRiskFactorModelRepository()

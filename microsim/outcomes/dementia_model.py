@@ -4,8 +4,6 @@ from microsim.risk_factors.race_ethnicity import RaceEthnicity
 from microsim.risk_factors.education import Education
 from microsim.risk_factors.gender import NHANESGender
 from microsim.risk_factors.smoking_status import SmokingStatus
-from microsim.regression_models.cox_risk_factor_model import CoxRiskFactorModel
-from microsim.regression_models.cox_regression_model import CoxRegressionModel
 from microsim.outcomes.outcome import OutcomeType, Outcome
 from microsim.outcomes.outcome_prevalence_base import OutcomePrevalenceBase
 from microsim.risk_factors.modality import Modality
@@ -13,7 +11,11 @@ from microsim.outcomes.wmh_severity import WMHSeverity
 from microsim.treatment_strategies.treatment_strategies import TreatmentStrategiesType
 
 
-class DementiaModel(CoxRiskFactorModel):
+class DementiaModel:
+    """A Cox model: the risk of dementia in a year is the baseline cumulative hazard of that year
+    in the simulation times exp(linear predictor). The baseline cumulative hazard after t years
+    is linear x t + quadratic x t squared."""
+
     # initial parameters in notebook lookAtSurvivalFunctionForDementiaModel
     # (linearTerm=1.33371239e-05, quadraticTerm=5.64485841e-05)
     # recalibrated fit to population incidence equation in notebook:
@@ -27,8 +29,9 @@ class DementiaModel(CoxRiskFactorModel):
         populationRecalibration=True,
         riskScaling=1.0,
     ):
-        super().__init__(CoxRegressionModel({}, {}, linearTerm, quadraticTerm), {}, False)
         self._riskScaling = riskScaling
+        self.one_year_linear_cumulative_hazard = linearTerm
+        self.one_year_quad_cumulative_hazard = quadraticTerm
         if populationRecalibration:
             self.one_year_linear_cumulative_hazard = self.one_year_linear_cumulative_hazard * 0.5
             self.one_year_quad_cumulative_hazard = self.one_year_quad_cumulative_hazard * 0.175
@@ -45,8 +48,28 @@ class DementiaModel(CoxRiskFactorModel):
             else None
         )
 
+    def get_cumulative_hazard_for_interval(self, intervalStart, intervalEnd):
+        """The baseline cumulative hazard between two times, in years in the simulation."""
+        cumHazardAtIntervalStart = (
+            intervalStart * self.one_year_linear_cumulative_hazard
+            + intervalStart**2 * self.one_year_quad_cumulative_hazard
+        )
+        cumHazardAtIntervalEnd = (
+            intervalEnd * self.one_year_linear_cumulative_hazard
+            + intervalEnd**2 * self.one_year_quad_cumulative_hazard
+        )
+        return cumHazardAtIntervalEnd - cumHazardAtIntervalStart
+
+    def get_cumulative_hazard_for_years_in_sim(self, yearsInSim):
+        return self.get_cumulative_hazard_for_interval(yearsInSim - 1, yearsInSim)
+
     def get_risk_for_person(self, person, years=1):
-        risk = super().get_risk_for_person(person, years=years)
+        if years != 1:
+            raise NotImplementedError("DementiaModel computes 1-year risk only")
+        yearsInSim = len(person._age)
+        risk = self.get_cumulative_hazard_for_years_in_sim(yearsInSim) * np.exp(
+            float(self.linear_predictor(person))
+        )
 
         risk = risk * self._riskScaling
 

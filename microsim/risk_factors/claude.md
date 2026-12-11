@@ -9,7 +9,7 @@ The risk_factors module manages both static (demographic) and dynamic (time-vary
 **Key concepts:**
 - **Static risk factors**: Demographics that don't change over time (race, education, gender, smoking status, modality)
 - **Dynamic risk factors**: Time-varying physiological and behavioral factors (age, blood pressure, cholesterol, BMI, etc.)
-- **Risk models**: Statistical models (linear, logistic, Cox) that predict how risk factors evolve over time
+- **Risk models**: Statistical models (linear, logistic, probit) that predict how risk factors evolve over time
 
 ## Risk Factor Types
 
@@ -64,15 +64,7 @@ The framework supports multiple statistical model types for risk factor predicti
    - Yearly on/off models: on when the score plus standard normal noise is above 0.5
    - Used for: statin, physical activity, AFib (yearly), and the on/off parts of BP medication and alcohol
 
-4. **Cox Proportional Hazards**: `CoxRiskFactorModel`
-   - For time-to-event outcomes
-   - Used for: First occurrence of conditions
-
-5. **Specialized Models** (live in `risk_factors/`, not `regression_models/`):
-   - `NHANESLinearRiskFactorModel` (`nhanes_linear_risk_factor_model.py`): legacy NHANES pickle-based linear model
-   - `LogLinearRiskFactorModel` (`log_linear_risk_factor_model.py`): log-transformed variant of `NHANESLinearRiskFactorModel`
-
-`LinearRiskFactorModel`, `LogisticRiskFactorModel`, `ProbitRiskFactorModel` and `CoxRiskFactorModel` are in `microsim/regression_models/`.
+`LinearRiskFactorModel`, `LogisticRiskFactorModel` and `ProbitRiskFactorModel` are in `microsim/regression_models/`.
 
 ### Model Specification Files
 
@@ -136,8 +128,9 @@ on microsim's rounding rule.
 **Validation, and what is still off.** NHANES 1999 adults advanced 18 years against NHANES 2017
 (`Validation.nhanes_over_time_by_group()` in `validation.py` prints the comparison by age group, sex,
 race, and sex by age group, and marks the cells that are off):
-43 of 84 cells fail, about 105-110 of 210 group cells, about 60-65 of those on the mean (varies by
-run). Open issues:
+with the mean within 0.3 NHANES standard deviations (10 points for shares) and the spread within
+0.7-1.3, 14 of 96 cells by age group are off, 7 of them on the mean; over all five tables 55 of
+336, 26 on the mean (varies by run). Open issues:
 - SBP about 5.5 mmHg low, mostly under age 56 (cohort vs US population; the random-zero device
   correction was considered and declined)
 - triglycerides about 19 mg/dL high: the US decline over time, which the models cannot follow (see
@@ -148,6 +141,12 @@ run). Open issues:
 - A1c: share at 6.5+ is 16.6% vs 13.7%
 - BP medication slightly high in people 66+
 - default treatments do not act on the risk factors (statin on LDL, BP medication on SBP/DBP)
+- smoking status is fixed for life: nobody quits or starts. After 18 years 25% are current smokers
+  vs 16% in NHANES 2017 (former 20% vs 29%)
+- education is fixed for life: after 18 years 25% have less than a high school diploma vs 12% in
+  NHANES 2017, and 23% are college graduates vs 32%. The young had not finished school in 1999, and
+  ages 18-19 are all coded "less than high school" in the NHANES file; part of the gap is unexplained
+  (categories 1-2 are also much higher in 1999 than in 2017 for people who were 38-47 in 1999)
 - AFib (not in NHANES; compared with GBD 2019). The yearly model, `Validation.afib_incidence`, printed
   by `nhanes_over_time`: new cases at ages 80+ are about twice GBD (men 1,350-1,500 vs 750 per 100,000 a
   year, women 1,100-1,180 vs 645); up to age 79 within about 25%. The cohorts keep rising with age where
@@ -171,8 +170,6 @@ run). Open issues:
   - `alcohol_model.py`: Alcohol consumption at baseline (initialization; the yearly model is the two alcohol cohort specs)
   - `education_model.py`: Education (initialization)
   - `modality_model.py`: MRI modality (initialization)
-  - `nhanes_linear_risk_factor_model.py`: `NHANESLinearRiskFactorModel` — NHANES-specific linear model (legacy pickle-based)
-  - `log_linear_risk_factor_model.py`: `LogLinearRiskFactorModel` — log-transformed variant of `NHANESLinearRiskFactorModel`
   - `a1c.py`: Utility functions to convert between fasting glucose and A1C (`convert_fasting_glucose_to_a1c`, `convert_a1c_to_fasting_glucose`)
   - `gfr_equation.py`: `GFREquation` — CKD-EPI glomerular filtration rate calculation
 - Demographic enums:
@@ -269,7 +266,7 @@ Each model has an input table mapping its coefficient names to functions of the 
 
 ### Testing Risk Factor Models
 
-Risk factor tests are found in `test/test_risk_model_repository.py`, `test/test_linear_risk_factor_model.py`, `test/test_nhanes_linear_risk_factor_model.py`, and related files. Common test patterns:
+Risk factor tests are found in `test/test_risk_model_repository.py`, `test/test_linear_risk_factor_model.py`, `test/test_risk_factor_advance_with_fixture_models.py`, and related files. Common test patterns:
 
 ```python
 import unittest

@@ -68,7 +68,7 @@ class OutcomeType(Enum):
 - `mi_partition_model_repository.py`: MI model repository (gender-specific)
 
 ### Dementia and Cognition
-- `dementia_model.py`: Dementia outcome model
+- `dementia_model.py`: Dementia outcome model, a Cox model: yearly risk = the baseline cumulative hazard of that year in the simulation (linear and quadratic in years) x exp(linear predictor); self-contained, coefficients in the code
 - `dementia_model_repository.py`: Dementia model repository
 - `cognition_outcome.py`: Cognition outcome class
 - `cognition_model.py`: GCP (Global Cognitive Performance) models — `GCPModel` (general) and `GCPStrokeModel` (post-stroke)

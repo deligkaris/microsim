@@ -17,7 +17,7 @@ import unittest
 import pandas as pd
 
 
-class TestNHANESLinearRiskFactorModel(unittest.TestCase):
+class TestAdvanceWithFixtureModels(unittest.TestCase):
     def setUp(self):
 
         self.x_test_person = pd.DataFrame(

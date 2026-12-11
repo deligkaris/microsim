@@ -6,20 +6,18 @@ Reusable statistical model building blocks — coefficient containers and person
 
 The `regression_models/` package provides two complementary layers:
 
-1. **Data containers** (`RegressionModel`, `CoxRegressionModel`): passive holders of regression coefficients, standard errors, and residual/hazard parameters loaded from `data/*ModelSpec.json` files.
+1. **Data container** (`RegressionModel`): passive holder of regression coefficients, standard errors, and residual parameters loaded from `data/*ModelSpec.json` files.
 2. **Bridge classes** (`LinearRiskFactorModel` and its subclasses): wrap a container and an input table (`model_inputs.py`), and compute the next risk-factor value or outcome probability.
 
 These classes are **generic** — they are not specific to risk factors or outcomes. The same `LinearRiskFactorModel` is instantiated both by `RiskModelRepository` to advance a blood-pressure trajectory and by outcome model repositories to compute stroke probability. For how each domain wires them up, see `../risk_factors/claude.md` and `../outcomes/claude.md`.
 
 ## Directory Structure
 
-- `__init__.py`: Re-exports all public classes (`RegressionModel`, `CoxRegressionModel`, `LinearRiskFactorModel`, `LogisticRiskFactorModel`, `RandInterceptLogisticRiskFactorModel`, `CoxRiskFactorModel`, `RelativeRiskFactorModel`, `ProbitRiskFactorModel`, `RoundedLinearRiskFactorModel`, `TwoPartCountRiskFactorModel`, `TwoPartAmountRiskFactorModel`). Import from `microsim.regression_models` rather than individual module paths.
+- `__init__.py`: Re-exports all public classes (`RegressionModel`, `LinearRiskFactorModel`, `LogisticRiskFactorModel`, `RandInterceptLogisticRiskFactorModel`, `RelativeRiskFactorModel`, `ProbitRiskFactorModel`, `RoundedLinearRiskFactorModel`, `TwoPartCountRiskFactorModel`, `TwoPartAmountRiskFactorModel`). Import from `microsim.regression_models` rather than individual module paths.
 - `regression_model.py`: Base coefficient container (`RegressionModel`).
-- `cox_regression_model.py`: Cox-specific coefficient container (`CoxRegressionModel`); subclass of `RegressionModel`.
 - `linear_risk_factor_model.py`: Core bridge class (`LinearRiskFactorModel`); all other bridge classes inherit from it.
 - `logistic_risk_factor_model.py`: Binary-outcome bridge (`LogisticRiskFactorModel`); applies inverse logit to the linear predictor.
 - `rand_intercept_logistic_risk_factor_model.py`: Logistic bridge with a per-person random intercept (`RandInterceptLogisticRiskFactorModel`); used for longitudinal binary outcomes.
-- `cox_risk_factor_model.py`: Cox proportional-hazards bridge (`CoxRiskFactorModel`); converts the linear predictor and baseline cumulative hazard into an annual event probability.
 - `relative_risk_factor_model.py`: Relative-risk bridge (`RelativeRiskFactorModel`); exponentiates the linear predictor; designed for use in multinomial logistic regression (note: relative risks are not odds ratios).
 - `probit_risk_factor_model.py`: Probit bridge (`ProbitRiskFactorModel`); adds a residual draw then thresholds at 0.5 to return a boolean.
 - `rounded_linear_risk_factor_model.py`: Rounded-linear bridge (`RoundedLinearRiskFactorModel`); adds a residual draw then rounds to the nearest non-negative integer; used for count-like risk factors (e.g., medication counts).
@@ -48,17 +46,12 @@ RegressionModel(
 
 Instances are constructed by repositories from the `data/*ModelSpec.json` specification files and passed directly to bridge-class constructors.
 
-### `CoxRegressionModel`
-
-Subclass of `RegressionModel` for Cox proportional-hazards models. Stores the same four fields, but `residual_mean` is interpreted as `_one_year_linear_cumulative_hazard` and `residual_standard_deviation` as `_one_year_quad_cumulative_hazard` (coefficients of the linear and quadratic terms of the baseline cumulative hazard approximation). The JSON serialization reuses the base `residual_mean`/`residual_standard_deviation` keys for compatibility.
-
 ## Bridge Classes
 
 All bridge classes inherit from `LinearRiskFactorModel`. The hierarchy is:
 
 ```
 LinearRiskFactorModel
-  ├── CoxRiskFactorModel
   ├── LogisticRiskFactorModel
   │     └── RandInterceptLogisticRiskFactorModel
   ├── RelativeRiskFactorModel
@@ -88,25 +81,9 @@ them with it on.
 - `estimate_next_risk(person, rng=None, withResidual=False)`: Returns the linear predictor, plus a residual draw from `N(residual_mean, residual_std)` when `withResidual=True` or the model was built with `draw_residual=True`, exponentiated if `log_transform=True`. The residual is on the model's scale: log models add it before exponentiating.
 - `get_risk_for_person(person, rng, years)`: Thin wrapper around `estimate_next_risk`; provided for interface consistency with bridge subclasses.
 - `draw_from_residual_distribution(rng)`: Draws one sample from `N(residual_mean, residual_standard_deviation)` using the supplied RNG.
-- `get_intercept()`: Returns `parameters["Intercept"]`; overridden by `CoxRiskFactorModel` to return `0`.
+- `get_intercept()`: Returns `parameters["Intercept"]`.
 
 Interaction terms (e.g. `"lagAge#lagSbp"`) are ordinary entries in the input table that compute the product.
-
-### `CoxRiskFactorModel`
-
-Wraps a `CoxRegressionModel`. Computes event probability for a one-year interval using the Cox model formula:
-
-```
-P(event in year t) = H₀(t-1, t) × exp(linear_predictor)
-```
-
-where the baseline cumulative hazard `H₀` is approximated as a quadratic polynomial in years-in-simulation.
-
-**Key methods beyond the base:**
-- `linear_predictor(person)`: Returns the raw linear predictor (no intercept).
-- `get_cumulative_hazard_for_interval(intervalStart, intervalEnd)`: Baseline cumulative hazard between two time points.
-- `get_cumulative_hazard_for_years_in_sim(yearsInSim)`: Convenience wrapper for the interval `[yearsInSim-1, yearsInSim]`.
-- `get_risk_for_person(person, years)`: Returns the annual event probability used by outcome model repositories.
 
 ### `LogisticRiskFactorModel`
 
@@ -242,7 +219,7 @@ data/*CohortModelSpec.json
   ↓ loaded by
 CohortRiskModelRepository / OutcomeModelRepository
   ↓ constructs
-RegressionModel (or CoxRegressionModel)
+RegressionModel
   ↓ wrapped, with an input table, by
 LinearRiskFactorModel (or subclass)
   ↓ called per-person in

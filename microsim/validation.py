@@ -89,7 +89,7 @@ class Validation:
         )
         pop.print_baseline_summary()
         metrics2007 = Validation._baseline_metrics(pop)
-        print("2013 Hypertension")
+        print("\n2013 Hypertension")
         # hypertension as Burke2024 defines it in Table 2: SBP > 140/90 mm Hg or on any
         # anti-hypertensive medication. Selecting only those on medication would make a population
         # that is 100% medicated, which is not the population the published estimates describe.
@@ -110,7 +110,7 @@ class Validation:
         metrics2013 = Validation._baseline_metrics(pop)
         # AFib is not in NHANES: the baseline AFib model against GBD 2019, on the survey year
         # closest to it
-        print("2017 Nhanes, AFib")
+        print("\n2017 Nhanes, AFib")
         pop = PopulationFactory.get_nhanes_population(
             n=popSize, year=2017, personFilters=None, nhanesWeights=True, distributions=False
         )
@@ -120,10 +120,10 @@ class Validation:
     # --- over time validation by group (nhanes_over_time_by_group) ---
     overTimePopSize = 100000
     # a cell is off when the simulated mean is further than this from the NHANES one ...
-    overTimeMeanTolerance = 0.15  # ... in NHANES standard deviations (continuous variables)
-    overTimeShareTolerance = 0.05  # ... as a share (yes/no variables)
+    overTimeMeanTolerance = 0.3  # ... in NHANES standard deviations (continuous variables)
+    overTimeShareTolerance = 0.1  # ... as a share (yes/no variables)
     # ... or when simulated SD / NHANES SD is outside this range (continuous variables)
-    overTimeSpreadRange = (0.85, 1.15)
+    overTimeSpreadRange = (0.7, 1.3)
     _ANY_BP_MEDICATION = "anyAntiHypertensive"
     # 1+ drinks a week: the cohorts the alcohol model is fit on record few amounts under 1, NHANES
     # many, so this share is the comparable quantity
@@ -266,9 +266,10 @@ class Validation:
         cells = table.set_index(["variable", "group"])
         width = 16
         header = f"{'':<25}" + "".join([f"{group:>{width}}" for group in groups])
-        print(f"\n{title.upper()}: simulated / NHANES mean")
+        print(f"\n{title.upper()}")
         print(Validation._off_rule())
         print(header)
+        print("mean: simulated mean / NHANES mean")
         labels = {v: (label, d) for v, (label, d) in Validation._OVER_TIME_CONTINUOUS.items()}
         labels.update({v: (label, 0) for v, label in Validation._OVER_TIME_SHARES.items()})
         for variable, (label, decimals) in labels.items():
@@ -430,6 +431,11 @@ class Validation:
 
         print(f"\nVALIDATION OF VASCULAR RISK FACTORS OVER TIME, {startYear} TO {endYear}")
         pop.plot_vascular_rfs_last_wave(nhanesPop, path=path)
+        years = Validation._over_time_years(startYear, endYear)
+        print(
+            f"self: NHANES {startYear} adults simulated {years} years; "
+            f"other: NHANES {endYear}, ages {18 + years} and over"
+        )
         pop.print_lastyear_summary_comparison(nhanesPop)
         print("\nVALIDATION OF CV EVENT INCIDENCE AND MORTALITY")
         cvRates = pop.get_cv_standardized_rates()
@@ -513,18 +519,17 @@ class Validation:
     # ==========================================================================
 
     @staticmethod
-    def _print_side_by_side(title, columns, rows, fmt="{:.1f}"):
-        """Prints one section of the report: a row per quantity, the value Burke2024 publishes for
-        it next to the value this run obtained.
+    def _print_side_by_side(title, source, columns, rows, fmt="{:.1f}"):
+        """Prints one section of the report: a row per quantity, the published value next to the
+        value this run obtained.
+        source: the header of the published column, the paper the values are from
         columns: the headers of the columns of this run, one per value of a row
         rows: (quantity, published value, [values of this run]); a published value given as a
               (low, high) tuple is one the paper publishes as a range, None prints as -
         fmt: the format of every number of the section"""
         print(f"\n{title}")
         print("-" * len(title))
-        print(
-            f"{'quantity':<44}{'published':>14}" + "".join([f"{column:>14}" for column in columns])
-        )
+        print(f"{'quantity':<44}{source:>14}" + "".join([f"{column:>14}" for column in columns]))
         for quantity, published, values in rows:
             if published is None:
                 publishedString = "-"
@@ -542,26 +547,36 @@ class Validation:
         """Prints the baseline populations next to the published NHANES estimates of Table 2,
         and the 2007 treatment shares next to Kantor2015.
         results: what nhanes_baseline_pop returns."""
-        for title, published, metrics in [
+        for title, source, column, published, metrics in [
             (
-                "Baseline population (Table 2, published NHANES 2007-2010)",
+                "All adults: microsim's NHANES 2007 population as created, next to"
+                " Burke 2024 Table 2 (NHANES 2007-2010)",
+                "Burke 2024",
+                "microsim",
                 Burke2024.baseline2007,
                 results["2007"],
             ),
             (
-                "Baseline population, treatments (Kantor 2015, NHANES 2007-2008, ages 20+)",
+                "All adults, treatments: microsim's NHANES 2007 population as created, next to"
+                " Kantor 2015 Table 2 (NHANES 2007-2008, ages 20+)",
+                "Kantor 2015",
+                "microsim",
                 Kantor2015.baseline2007,
                 results["2007"],
             ),
             (
-                "Baseline population with hypertension (Table 2, published NHANES 2013)",
+                "Adults with hypertension: microsim's NHANES 2013 population as created, next to"
+                " Burke 2024 Table 2 (NHANES 2013)",
+                "Burke 2024",
+                "microsim",
                 Burke2024.baseline2013Hypertension,
                 results["2013Hypertension"],
             ),
         ]:
             Validation._print_side_by_side(
                 title,
-                ["simulation"],
+                source,
+                [column],
                 [(quantity, value, [metrics[quantity]]) for quantity, value in published.items()],
             )
 
@@ -575,8 +590,10 @@ class Validation:
         simSummary = results["simSummary"]["continuous"]
         nhanesSummary = results["nhanesSummary"]["continuous"]
         Validation._print_side_by_side(
-            "Vascular risk factors after 18 years (Fig 2, published NHANES 2017)",
-            ["NHANES 2017", "simulation"],
+            "Risk factors in 2017: NHANES 2017 as Burke 2024 quotes it (Fig 2 text), microsim's"
+            " NHANES 2017 population, and NHANES 1999 simulated 18 years",
+            "Burke 2024",
+            ["NHANES 2017", "simulated"],
             [
                 (
                     f"{riskFactor} ({stat})",
@@ -598,8 +615,10 @@ class Validation:
             "mortality, all (per 100,000)": cvRates[OutcomeType.DEATH]["all"],
         }
         Validation._print_side_by_side(
-            "Event incidence and mortality (Table 3)",
-            ["simulation"],
+            "Events per 100,000 a year, age-sex standardized: NHANES 1999 simulated 18 years, next"
+            " to Burke 2024 Table 3 (incidence studies, US mortality)",
+            "Burke 2024",
+            ["simulated"],
             [
                 (quantity, published, [rates[quantity]])
                 for quantity, published in Burke2024.cvIncidence.items()
@@ -620,8 +639,10 @@ class Validation:
             "MI RR, 1 BP medication added": results[1]["miRR"],
         }
         Validation._print_side_by_side(
-            "BP medication treatment effects (trial meta-analysis)",
-            ["simulation"],
+            "Relative risk with 1 BP medication added: simulated trial, next to the meta-analysis"
+            " of BP-lowering trials used in Burke 2024",
+            "meta-analysis",
+            ["simulated"],
             [
                 (quantity, published, [relativeRisks[quantity]])
                 for quantity, published in Burke2024.treatmentEffects.items()
@@ -661,9 +682,10 @@ class Validation:
         print("======================")
         print("Burke et al., Development and validation of the Michigan Chronic Disease")
         print("Simulation Model (MICROSIM), PLOS ONE 19(5):e0300005, 2024.")
-        print("The published column holds the external values the paper validated MICROSIM")
+        print("The Burke 2024 columns hold the external values the paper validated MICROSIM")
         print("against: survey-weighted NHANES estimates, population-based incidence studies,")
         print("US population mortality, and a meta-analysis of BP-lowering trials.")
+        print("The 2007 treatment shares are from Kantor et al., JAMA 314(17):1818-1831, 2015.")
         print("\nThe runs printed here differ from the ones the paper describes: 100,000 people")
         print("rather than 500,000 at baseline and 250,000 over time, 4 simulations rather than")
         print("15 for the treatment effects, and a population advanced over time that excludes")

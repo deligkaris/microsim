@@ -674,15 +674,10 @@ class PopulationFactory:
         if year is not None:  # if year is None, then use the entire dataframe
             nhanesDf = nhanesDf.loc[nhanesDf.year == year]
 
-        # since we started including children in the NHANES df, by default use an adult filter on
-        # the df
+        # the NHANES df includes children: without filters the population is adults only; passing
+        # filters replaces that default, so an adult population then needs its own age filter
         if personFilters is None:
             personFilters = PersonFilterFactory.get_person_filter(["adult"])
-        else:
-            print(
-                "Warning: NHANES populations now include children. If you need an adult "
-                "population you need to add an age filter."
-            )
 
         if distributions:
             # with distributions the continuous variables of a row are replaced by a draw from a

@@ -1,30 +1,24 @@
 from microsim.risk_factors.risk_model_repository import RiskModelRepository
-from microsim.risk_factors.nhanes_linear_risk_factor_model import NHANESLinearRiskFactorModel
 from microsim.test.static_risk_factor_over_time_repository import DoNothingModel
 
-import pandas as pd
-import numpy as np
+
+class AgeBpModel:
+    """A stand-in risk factor model for tests: a linear function of age, SBP and DBP, by default
+    age + 0.5 x SBP + 80. Tests change `_params` to get other functions."""
+
+    def __init__(self):
+        self._params = {"age": 1.0, "sbp": 0.5, "dbp": 0, "intercept": 80}
+
+    def estimate_next_risk(self, person):
+        return (
+            self._params["age"] * person._age[-1]
+            + self._params["sbp"] * person._sbp[-1]
+            + self._params["dbp"] * person._dbp[-1]
+            + self._params["intercept"]
+        )
 
 
 class TestRiskModelRepository(RiskModelRepository):
-    params = {
-        "age": 1.0,
-        "gender": 0,
-        "raceEthnicity[T.2]": 0,
-        "raceEthnicity[T.3]": 0,
-        "raceEthnicity[T.4]": 0,
-        "raceEthnicity[T.5]": 0,
-        "sbp": 0.5,
-        "dbp": 0,
-        "a1c": 0,
-        "hdl": 0,
-        "bmi": 0,
-        "smokingStatus[T.1]": 0,
-        "smokingStatus[T.2]": 0,
-        "totChol": 0,
-        "Intercept": 80,
-    }
-
     def __init__(self, nullModels=False):
         super(TestRiskModelRepository, self).__init__()
 
@@ -53,9 +47,7 @@ class TestRiskModelRepository(RiskModelRepository):
             self.set_null_model_for_name(name)
 
     def set_default_model_for_name(self, name):
-        self._repository[name] = NHANESLinearRiskFactorModel(
-            params=TestRiskModelRepository.params, resids=pd.Series(np.zeros(10))
-        )
+        self._repository[name] = AgeBpModel()
 
     def set_null_model_for_name(self, name):
         self._repository[name] = DoNothingModel(name)
