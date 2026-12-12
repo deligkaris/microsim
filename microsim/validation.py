@@ -79,7 +79,7 @@ class Validation:
         population (baseline models only).
         Returns {"2007": metrics, "2013Hypertension": metrics, "afib2017": table}: the Table 2
         quantities of each of the two populations (see _baseline_metrics), for
-        print_baseline_pop_with_burke2024, and AFib by age and gender in NHANES 2017 as created
+        nhanes_baseline_pop_vs_published, and AFib by age and gender in NHANES 2017 as created
         against GBD (afib_prevalence_at_baseline)."""
         print("\nVALIDATION OF BASELINE SIMULATED POPULATION")
         print("2007 Nhanes")
@@ -422,9 +422,10 @@ class Validation:
         population
         Returns {"simSummary", "nhanesSummary", "cvRates", "dementiaIncidence", "byGroup",
         "afibIncidence"}: the last-wave distribution summary of the advanced population and of the
-        NHANES comparison population, the standardized CV rates and the dementia incidence, for
-        print_over_time_with_burke2024, the table of nhanes_over_time_by_group, and the new AFib
-        cases against GBD (afib_incidence)."""
+        NHANES comparison population, the standardized CV rates and the dementia incidence, the
+        table of nhanes_over_time_by_group, and the new AFib cases against GBD (afib_incidence).
+        The event rates are printed next to Burke2024 Table 3, and the risk factor table is
+        followed by the NHANES 2017 levels Burke2024 quotes."""
         pop, nhanesPop = Validation.nhanes_over_time_pops(
             nWorkers, distributions, startYear, endYear
         )
@@ -436,10 +437,16 @@ class Validation:
             f"self: NHANES {startYear} adults simulated {years} years; "
             f"other: NHANES {endYear}, ages {18 + years} and over"
         )
+        if endYear == 2017:
+            quoted = Burke2024.nhanes2017
+            print(
+                "NHANES 2017 as Burke 2024 quotes it (Fig 2 text): "
+                + ", ".join([f"{rf} {stat} {value:g}" for (rf, stat), value in quoted.items()])
+            )
         pop.print_lastyear_summary_comparison(nhanesPop)
         print("\nVALIDATION OF CV EVENT INCIDENCE AND MORTALITY")
         cvRates = pop.get_cv_standardized_rates()
-        pop.print_cv_standardized_rates(rates=cvRates)
+        Validation._print_cv_rates_vs_published(cvRates)
         print("\nVALIDATION OF DEMENTIA INCIDENCE")
         dementiaIncidence = pop.get_outcome_incidence(OutcomeType.DEMENTIA)
         pop.print_outcome_incidence(outcomeType=OutcomeType.DEMENTIA, summary=dementiaIncidence)
@@ -448,6 +455,7 @@ class Validation:
         )
         print("\nVALIDATION OF NEW AFIB CASES AGAINST GBD (NHANES has no AFib)")
         afibIncidence = Validation.afib_incidence(pop)
+        Validation._print_sources(Burke_2024=Burke2024)
         return {
             "byGroup": byGroup,
             "afibIncidence": afibIncidence,
@@ -464,7 +472,7 @@ class Validation:
         BP medication treatment effect on the MI relative risk and the stroke relative risk.
         Returns {bpMedsAdded: {"strokeRR", "miRR", "strokeRRs", "miRRs"}}, the mean relative risk
         of each arm over its simulations and the individual simulation results, for
-        print_treatment_effects_with_burke2024."""
+        nhanes_treatment_effects_vs_published."""
         print("\nVALIDATION OF TREATMENT EFFECTS")
         nYears = 5
         nSimulations = 4
@@ -519,6 +527,13 @@ class Validation:
     # ==========================================================================
 
     @staticmethod
+    def _print_sources(**papers):
+        """Prints what each source named in the column headers is. papers: header=paper class."""
+        print("\nSources")
+        for header, paper in papers.items():
+            print(f"{header.replace('_', ' ')}: {paper.citation}.")
+
+    @staticmethod
     def _print_side_by_side(title, source, columns, rows, fmt="{:.1f}"):
         """Prints one section of the report: a row per quantity, the published value next to the
         value this run obtained.
@@ -543,7 +558,7 @@ class Validation:
             )
 
     @staticmethod
-    def print_baseline_pop_with_burke2024(results):
+    def nhanes_baseline_pop_vs_published(results):
         """Prints the baseline populations next to the published NHANES estimates of Table 2,
         and the 2007 treatment shares next to Kantor2015.
         results: what nhanes_baseline_pop returns."""
@@ -579,54 +594,45 @@ class Validation:
                 [column],
                 [(quantity, value, [metrics[quantity]]) for quantity, value in published.items()],
             )
+        Validation._print_sources(Burke_2024=Burke2024, Kantor_2015=Kantor2015)
+
+    # the Burke2024.cvIncidence entry of each standardized rate that has one
+    _PUBLISHED_CV_RATES = {
+        (OutcomeType.MI, "all"): "MI incidence, all (per 100,000)",
+        (OutcomeType.MI, "black"): "MI incidence, black (per 100,000)",
+        (OutcomeType.MI, "white"): "MI incidence, white (per 100,000)",
+        (OutcomeType.STROKE, "all"): "stroke incidence, all (per 100,000)",
+        (OutcomeType.STROKE, "black"): "stroke incidence, black (per 100,000)",
+        (OutcomeType.STROKE, "white"): "stroke incidence, white (per 100,000)",
+        (OutcomeType.DEATH, "all"): "mortality, all (per 100,000)",
+    }
 
     @staticmethod
-    def print_over_time_with_burke2024(results):
-        """Prints the population advanced for 18 years next to the published NHANES 2017 levels of
-        the Fig 2 text and the published event rates of Table 3. The NHANES 2017 column is the
-        comparison population that nhanes_over_time built in the same run, which is what the
-        simulation is held against in Fig 2.
-        results: what nhanes_over_time returns."""
-        simSummary = results["simSummary"]["continuous"]
-        nhanesSummary = results["nhanesSummary"]["continuous"]
-        Validation._print_side_by_side(
-            "Risk factors in 2017: NHANES 2017 as Burke 2024 quotes it (Fig 2 text), microsim's"
-            " NHANES 2017 population, and NHANES 1999 simulated 18 years",
-            "Burke 2024",
-            ["NHANES 2017", "simulated"],
-            [
-                (
-                    f"{riskFactor} ({stat})",
-                    published,
-                    [nhanesSummary[riskFactor][stat], simSummary[riskFactor][stat]],
-                )
-                for (riskFactor, stat), published in Burke2024.nhanes2017.items()
-            ],
+    def _print_cv_rates_vs_published(cvRates):
+        """Prints the age-sex standardized rates of Population.get_cv_standardized_rates next to
+        the ones of Burke2024 Table 3 (incidence studies, US mortality); - where the paper has no
+        value, low-high where it gives a range."""
+        groups = ["all", "black", "white"]
+        print(
+            f"{'standardized rates (per 100,000)':<32}{'simulated':^33}{'Burke 2024 Table 3':^39}"
         )
-
-        cvRates = results["cvRates"]
-        rates = {
-            "MI incidence, all (per 100,000)": cvRates[OutcomeType.MI]["all"],
-            "MI incidence, white (per 100,000)": cvRates[OutcomeType.MI]["white"],
-            "MI incidence, black (per 100,000)": cvRates[OutcomeType.MI]["black"],
-            "stroke incidence, all (per 100,000)": cvRates[OutcomeType.STROKE]["all"],
-            "stroke incidence, white (per 100,000)": cvRates[OutcomeType.STROKE]["white"],
-            "stroke incidence, black (per 100,000)": cvRates[OutcomeType.STROKE]["black"],
-            "mortality, all (per 100,000)": cvRates[OutcomeType.DEATH]["all"],
-        }
-        Validation._print_side_by_side(
-            "Events per 100,000 a year, age-sex standardized: NHANES 1999 simulated 18 years, next"
-            " to Burke 2024 Table 3 (incidence studies, US mortality)",
-            "Burke 2024",
-            ["simulated"],
-            [
-                (quantity, published, [rates[quantity]])
-                for quantity, published in Burke2024.cvIncidence.items()
-            ],
-        )
+        print(f"{'':<32}" + "".join([f"{g:>11}" for g in groups] + [f"{g:>13}" for g in groups]))
+        for outcomeType, rates in cvRates.items():
+            line = f"{outcomeType.value:>32}" + "".join([f"{rates[g]:>11.1f}" for g in groups])
+            for group in groups:
+                name = Validation._PUBLISHED_CV_RATES.get((outcomeType, group))
+                value = Burke2024.cvIncidence[name] if name else None
+                if value is None:
+                    text = "-"
+                elif type(value) is tuple:
+                    text = f"{value[0]:.1f}-{value[1]:.1f}"
+                else:
+                    text = f"{value:.1f}"
+                line += f"{text:>13}"
+            print(line)
 
     @staticmethod
-    def print_treatment_effects_with_burke2024(results):
+    def nhanes_treatment_effects_vs_published(results):
         """Prints the estimated BP medication treatment effects next to the meta-analysis of
         BP-lowering trials that Burke2024 calibrated against. The meta-analysis covers a single
         added medication, so that is the arm printed here; nhanes_treatment_effects prints all
@@ -649,6 +655,7 @@ class Validation:
             ],
             fmt="{:.2f}",
         )
+        Validation._print_sources(Burke_2024=Burke2024)
 
     @staticmethod
     def nhanes_burke2024_report(
@@ -680,20 +687,18 @@ class Validation:
 
         print("\n\nTHIS RUN AND BURKE2024")
         print("======================")
-        print("Burke et al., Development and validation of the Michigan Chronic Disease")
-        print("Simulation Model (MICROSIM), PLOS ONE 19(5):e0300005, 2024.")
         print("The Burke 2024 columns hold the external values the paper validated MICROSIM")
         print("against: survey-weighted NHANES estimates, population-based incidence studies,")
         print("US population mortality, and a meta-analysis of BP-lowering trials.")
-        print("The 2007 treatment shares are from Kantor et al., JAMA 314(17):1818-1831, 2015.")
+        print("Each section below names its sources.")
         print("\nThe runs printed here differ from the ones the paper describes: 100,000 people")
         print("rather than 500,000 at baseline and 250,000 over time, 4 simulations rather than")
         print("15 for the treatment effects, and a population advanced over time that excludes")
         print("prior stroke and MI like the paper's but, unlike the paper's, not prior dementia.")
 
-        Validation.print_baseline_pop_with_burke2024(baselineResults)
-        Validation.print_over_time_with_burke2024(overTimeResults)
-        Validation.print_treatment_effects_with_burke2024(treatmentEffectsResults)
+        Validation.nhanes_baseline_pop_vs_published(baselineResults)
+        print("\nThe over time results are printed next to Burke 2024 by nhanes_over_time itself.")
+        Validation.nhanes_treatment_effects_vs_published(treatmentEffectsResults)
 
     @staticmethod
     def nhanes(path=None, compare=True, nWorkers=5, distributions=False):

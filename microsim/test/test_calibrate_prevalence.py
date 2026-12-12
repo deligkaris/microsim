@@ -243,11 +243,10 @@ class TestCalibratePrevalenceSameOutcome(unittest.TestCase):
         realized = _measure_realized_prev(
             OutcomeType.DEMENTIA, OutcomeType.DEMENTIA, scaling, scope, peopleArgs
         )
-        # the 65+ scope holds ~1392 persons, so seeding noise alone is ~0.008 here: the calibrator
+        # the 65+ scope holds ~1392 persons, so seeding noise is ~0.009 here: the calibrator
         # solves against one frozen set of draws (see calibrate_prevalence) and this measurement
-        # uses fresh ones. 0.01 would fail about a quarter of the time even when calibration is
-        # correct.
-        self.assertAlmostEqual(realized, target, delta=0.02)
+        # uses fresh ones. 0.04 is over 4 standard errors; uncalibrated the share is 0.
+        self.assertAlmostEqual(realized, target, delta=0.04)
 
 
 class TestCalibratePrevalenceScopeMatters(unittest.TestCase):

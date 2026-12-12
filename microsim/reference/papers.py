@@ -11,6 +11,11 @@ class Burke2024:
     the text describing Fig 2), population-based incidence studies and US population mortality
     (Table 3), and a meta-analysis of BP-lowering trials."""
 
+    citation = (
+        "Burke et al., Development and validation of the Michigan Chronic Disease Simulation "
+        "Model (MICROSIM), PLOS ONE 19(5):e0300005, 2024"
+    )
+
     # Table 2, the survey-weighted NHANES 2007-2010 cohort.
     baseline2007 = {
         "age, years (mean)": 45.9,
@@ -69,6 +74,11 @@ class Kantor2015:
     """Kantor et al., "Trends in Prescription Drug Use Among Adults in the United States From
     1999-2012", JAMA 314(17):1818-1831 (2015), Table 2: survey-weighted NHANES 2007-2008, drugs
     taken in the prior 30 days, adults 20 and over."""
+
+    citation = (
+        "Kantor et al., Trends in Prescription Drug Use Among Adults in the United States From "
+        "1999-2012, JAMA 314(17):1818-1831, 2015"
+    )
 
     baseline2007 = {
         "anti-hypertensive use (%)": 26.0,

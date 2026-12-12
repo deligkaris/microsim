@@ -16,9 +16,14 @@ frozen set of per-person RNG states, while the test measures on a freshly built 
 the two differ by about one binomial standard error in each direction. At the ~1392 persons of
 the 65+ scope that is ~0.011, against a tolerance that was 0.01 — the test failed roughly a
 third of the time regardless of whether the calibration was correct. It now averages the
-measurement over 5 rebuilds and asserts `delta=0.02`; the whole-population assertions keep
+measurement over 5 rebuilds and asserts `delta=0.04` (over 4 standard errors, since the
+calibrator's own frozen draws add their noise too); the whole-population assertions keep
 `delta=0.01`, where the larger N leaves 3+ standard errors of headroom.
 
 Before widening a tolerance, work out the standard error at that sample size — if the tolerance
 is under ~2 standard errors the test is a coin flip, and if it is far above, the test is not
 asserting anything.
+
+A test must not depend on which person a random draw returns first: that person may die early or
+lack what the test reads. Pick the person by what the test needs (as `test_population_person_years_df`
+does) or build one by hand (`test/population_test_helpers.py`).

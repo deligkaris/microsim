@@ -279,14 +279,15 @@ class TestBudgetIsReportedOnTheTotal(unittest.TestCase):
         self.assertIn("boom in worker", result.stderr)
 
     def test_draw_estimate_is_printed_once(self):
-        # ~12% of adults are 75+, under the 25% that triggers the estimate
+        # ~12% of adults are 75+, under the 25% that triggers the estimate; n=300 so that the
+        # 150 rows of the first draw cannot reach 25% by chance (20 rows did, 1 run in 11)
         result = _run_script(
             [
                 "from microsim.person.person_filter_factory import PersonFilterFactory",
                 "from microsim.population.population_factory import PopulationFactory",
                 "pf = PersonFilterFactory.get_person_filter(['adult'])",
                 "pf.add_filter('person', 'atLeast75', lambda x: x._age[0] >= 75)",
-                "PopulationFactory.get_nhanes_people(n=40, year=1999, personFilters=pf, "
+                "PopulationFactory.get_nhanes_people(n=300, year=1999, personFilters=pf, "
                 "nWorkers=2)",
             ]
         )

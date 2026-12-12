@@ -184,7 +184,7 @@ Both take `startYear` and `endYear` (NHANES survey years, 1999 to 2017 in steps 
 2017), for example `Validation.nhanes_over_time_by_group(startYear=2007, endYear=2017)`. The comparison
 population starts at age 18 + the years simulated, with a younger age group added when that is below 36.
 `Validation.nhanes_baseline_pop()` builds the 2007 and the 2013 hypertension populations;
-`print_baseline_pop_with_burke2024` prints them next to `Burke2024` and, for the 2007 statin and BP drug
+`nhanes_baseline_pop_vs_published` prints them next to `Burke2024` and, for the 2007 statin and BP drug
 shares, `Kantor2015`.
 `Validation.cohort_data(<folder of the private cohort files>)` prints the checks of the cohort data behind
 the cohort models (each correction with its explanation and its check before and after, then the
@@ -247,3 +247,15 @@ class TestPopulation(unittest.TestCase):
 3. **Repository access:** Population repositories accessed via `PopulationRepositoryType` enum, not direct dictionary keys
 4. **Random number generation:** Each Person has its own RNG (`_rng`) for reproducibility in multiprocessing
 5. **Model inputs:** each regression model gets an input table mapping every coefficient name to a function of the Person (`regression_models/model_inputs.py`; cohort specs use `risk_factors/cohort_inputs.py`). A coefficient with no input fails when the model is built
+
+## Known Issues
+
+`KNOWN_ISSUES.md` lists what is known to be off, what was left on purpose, and what is planned. Read it before reporting a finding as new, and update it in the commit that finds or resolves an issue.
+
+## Working Rules
+
+1. **Participant data stays private:** any command run on participant-level data (the private cohort files or any other restricted study data) prints grouped summaries only: no participant IDs, no dates, no individual rows. No such file, path to it, or participant-level value enters the repository. See `microsim/cohort/claude.md`
+2. **Malformed data fails loudly:** code must raise on a malformed data file so the file gets fixed, never quietly absorb it (for example `set_index`, not a `groupby().sum()` that merges duplicate rows). Cover a data file's format with tests
+3. **No test-only arguments:** production code gets no argument that exists only so tests can steer it. Tests steer from outside: process-wide state set and restored, `mock.patch`, or lower-level helpers
+4. **Main guard:** a script that runs microsim with multiprocessing (`advance_parallel`, `nWorkers`, `Trial`) puts its body under `if __name__ == "__main__":`. macOS workers re-import the script and would otherwise rerun all of it
+5. **Comments:** one line, only what matters. Add one where the logic is dense or a choice would look arbitrary; do not restate the code

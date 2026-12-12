@@ -13,6 +13,8 @@ class TestGetOutcomeFlagsPerWave(unittest.TestCase):
             n=10, year=1999, personFilters=None, nhanesWeights=True, distributions=False
         )
         cls._pop.advance(3)
+        # the first person may die early: use the one with the longest history
+        cls._person = max(cls._pop._people, key=lambda p: len(p._age))
 
     def setUp(self):
         # reset all event outcomes on all people so each test starts from a known state
@@ -22,7 +24,7 @@ class TestGetOutcomeFlagsPerWave(unittest.TestCase):
                 person._outcomes[ot] = []
 
     def test_returns_one_key_per_event_outcome_type(self):
-        person = self._pop._people.iloc[0]
+        person = self._person
         flags = Population.get_outcome_flags_per_wave(person)
         self.assertEqual(len(flags), len(EventOutcomeType))
         for eot in EventOutcomeType:
@@ -42,7 +44,7 @@ class TestGetOutcomeFlagsPerWave(unittest.TestCase):
                 self.assertTrue(all(f == 0 for f in outcomeFlags))
 
     def test_flags_are_zero_or_one(self):
-        person = self._pop._people.iloc[0]
+        person = self._person
         person._outcomes[OutcomeType.STROKE].append(
             (person._age[1], Outcome(OutcomeType.STROKE, False))
         )
@@ -52,7 +54,7 @@ class TestGetOutcomeFlagsPerWave(unittest.TestCase):
                 self.assertIn(f, [0, 1])
 
     def test_single_stroke_at_wave_1(self):
-        person = self._pop._people.iloc[0]
+        person = self._person
         person._outcomes[OutcomeType.STROKE].append(
             (person._age[1], Outcome(OutcomeType.STROKE, False))
         )
@@ -64,7 +66,7 @@ class TestGetOutcomeFlagsPerWave(unittest.TestCase):
             self.assertEqual(f, 0)
 
     def test_multiple_outcomes_at_different_waves(self):
-        person = self._pop._people.iloc[0]
+        person = self._person
         person._outcomes[OutcomeType.STROKE].append(
             (person._age[1], Outcome(OutcomeType.STROKE, False))
         )
@@ -76,7 +78,7 @@ class TestGetOutcomeFlagsPerWave(unittest.TestCase):
         self.assertEqual(flags[OutcomeType.MI][2], 1)
 
     def test_prior_to_sim_outcomes_excluded(self):
-        person = self._pop._people.iloc[0]
+        person = self._person
         person._outcomes[OutcomeType.STROKE].append(
             (person._age[0], Outcome(OutcomeType.STROKE, False, priorToSim=True))
         )
@@ -84,7 +86,7 @@ class TestGetOutcomeFlagsPerWave(unittest.TestCase):
         self.assertTrue(all(f == 0 for f in flags[OutcomeType.STROKE]))
 
     def test_in_sim_outcome_at_same_age_as_prior_to_sim(self):
-        person = self._pop._people.iloc[0]
+        person = self._person
         person._outcomes[OutcomeType.STROKE].append(
             (person._age[0], Outcome(OutcomeType.STROKE, False, priorToSim=True))
         )
@@ -98,7 +100,7 @@ class TestGetOutcomeFlagsPerWave(unittest.TestCase):
     def test_outcome_type_not_in_person_outcomes(self):
         """If a person's _outcomes dict doesn't have a key for an EventOutcomeType, it should be
         all zeros."""
-        person = self._pop._people.iloc[0]
+        person = self._person
         if OutcomeType.STROKE in person._outcomes:
             del person._outcomes[OutcomeType.STROKE]
         flags = Population.get_outcome_flags_per_wave(person)
@@ -112,6 +114,8 @@ class TestGetOutcomeHistoryPerWave(unittest.TestCase):
             n=10, year=1999, personFilters=None, nhanesWeights=True, distributions=False
         )
         cls._pop.advance(5)
+        # the first person may die early: use the one with the longest history
+        cls._person = max(cls._pop._people, key=lambda p: len(p._age))
 
     def setUp(self):
         for person in self._pop._people:
@@ -120,7 +124,7 @@ class TestGetOutcomeHistoryPerWave(unittest.TestCase):
                 person._outcomes[ot] = []
 
     def test_returns_one_key_per_event_outcome_type(self):
-        person = self._pop._people.iloc[0]
+        person = self._person
         history = Population.get_outcome_history_per_wave(person)
         self.assertEqual(len(history), len(EventOutcomeType))
         for eot in EventOutcomeType:
@@ -133,7 +137,7 @@ class TestGetOutcomeHistoryPerWave(unittest.TestCase):
                 self.assertTrue(all(f == 0 for f in historyFlags))
 
     def test_stroke_at_wave_1_persists_from_wave_2(self):
-        person = self._pop._people.iloc[0]
+        person = self._person
         person._outcomes[OutcomeType.STROKE].append(
             (person._age[1], Outcome(OutcomeType.STROKE, False))
         )
@@ -145,7 +149,7 @@ class TestGetOutcomeHistoryPerWave(unittest.TestCase):
             self.assertEqual(f, 1)
 
     def test_stroke_at_wave_2_zero_before(self):
-        person = self._pop._people.iloc[0]
+        person = self._person
         person._outcomes[OutcomeType.STROKE].append(
             (person._age[2], Outcome(OutcomeType.STROKE, False))
         )
@@ -158,7 +162,7 @@ class TestGetOutcomeHistoryPerWave(unittest.TestCase):
             self.assertEqual(f, 1)
 
     def test_multiple_outcomes_independent_histories(self):
-        person = self._pop._people.iloc[0]
+        person = self._person
         person._outcomes[OutcomeType.STROKE].append(
             (person._age[1], Outcome(OutcomeType.STROKE, False))
         )
@@ -176,7 +180,7 @@ class TestGetOutcomeHistoryPerWave(unittest.TestCase):
         self.assertEqual(history[OutcomeType.MI][4], 1)
 
     def test_prior_to_sim_outcome_sets_history_from_wave_0(self):
-        person = self._pop._people.iloc[0]
+        person = self._person
         person._outcomes[OutcomeType.STROKE].append(
             (None, Outcome(OutcomeType.STROKE, False, priorToSim=True))
         )
@@ -184,7 +188,7 @@ class TestGetOutcomeHistoryPerWave(unittest.TestCase):
         self.assertTrue(all(f == 1 for f in history[OutcomeType.STROKE]))
 
     def test_prior_to_sim_and_in_sim_outcome_history_stays_one(self):
-        person = self._pop._people.iloc[0]
+        person = self._person
         person._outcomes[OutcomeType.STROKE].append(
             (None, Outcome(OutcomeType.STROKE, False, priorToSim=True))
         )
@@ -195,7 +199,7 @@ class TestGetOutcomeHistoryPerWave(unittest.TestCase):
         self.assertEqual(history[OutcomeType.STROKE], [1] * (person._waveCompleted + 1))
 
     def test_prior_to_sim_outcome_leaves_other_histories_zero(self):
-        person = self._pop._people.iloc[0]
+        person = self._person
         person._outcomes[OutcomeType.STROKE].append(
             (None, Outcome(OutcomeType.STROKE, False, priorToSim=True))
         )
@@ -205,13 +209,13 @@ class TestGetOutcomeHistoryPerWave(unittest.TestCase):
                 self.assertTrue(all(f == 0 for f in historyFlags))
 
     def test_outcome_type_not_in_person_outcomes(self):
-        person = self._pop._people.iloc[0]
+        person = self._person
         del person._outcomes[OutcomeType.STROKE]
         history = Population.get_outcome_history_per_wave(person)
         self.assertTrue(all(f == 0 for f in history[OutcomeType.STROKE]))
 
     def test_history_values_are_zero_or_one(self):
-        person = self._pop._people.iloc[0]
+        person = self._person
         person._outcomes[OutcomeType.STROKE].append(
             (person._age[1], Outcome(OutcomeType.STROKE, False))
         )
@@ -231,6 +235,8 @@ class TestGetAllPersonYearsAsDf(unittest.TestCase):
             n=10, year=1999, personFilters=None, nhanesWeights=True, distributions=False
         )
         cls._pop.advance(2)
+        # the first person may die early: use the one with the longest history
+        cls._person = max(cls._pop._people, key=lambda p: len(p._age))
 
     def setUp(self):
         for person in self._pop._people:
@@ -265,7 +271,7 @@ class TestGetAllPersonYearsAsDf(unittest.TestCase):
             self.assertEqual(df[eot.value].sum(), 0)
 
     def test_df_with_manually_set_stroke(self):
-        person = self._pop._people.iloc[0]
+        person = self._person
         person._outcomes[OutcomeType.STROKE].append(
             (person._age[1], Outcome(OutcomeType.STROKE, False))
         )
@@ -274,7 +280,7 @@ class TestGetAllPersonYearsAsDf(unittest.TestCase):
         self.assertEqual(df["mi"].sum(), 0)
 
     def test_df_prior_to_sim_stroke_in_history_not_events(self):
-        person = self._pop._people.iloc[0]
+        person = self._person
         person._outcomes[OutcomeType.STROKE].append(
             (None, Outcome(OutcomeType.STROKE, False, priorToSim=True))
         )

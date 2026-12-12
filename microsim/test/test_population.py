@@ -36,8 +36,9 @@ class TestPopulation(unittest.TestCase):
         test_people = test_pop._people
 
         test_ages = [x._age[0] for x in test_people]
-        self.assertLess(np.mean(test_ages), self.mean + 2 * self.sd)
-        self.assertGreater(np.mean(test_ages), self.mean - 2 * self.sd)
+        # 4 sd (about 0.3 years): 2 sd fails 1 run in 20 by chance
+        self.assertLess(np.mean(test_ages), self.mean + 4 * self.sd)
+        self.assertGreater(np.mean(test_ages), self.mean - 4 * self.sd)
 
 
 def initializeAFib(person):

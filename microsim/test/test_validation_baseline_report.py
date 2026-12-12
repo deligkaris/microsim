@@ -2,6 +2,7 @@ import contextlib
 import io
 import unittest
 
+from microsim.outcomes.outcome import OutcomeType
 from microsim.reference import Burke2024, Kantor2015
 from microsim.validation import Validation
 
@@ -12,7 +13,7 @@ class TestBaselineReport(unittest.TestCase):
         metrics.update({"anti-hypertensive use (%)": 23.4, "statin use (%)": 12.3})
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            Validation.print_baseline_pop_with_burke2024(
+            Validation.nhanes_baseline_pop_vs_published(
                 {"2007": metrics, "2013Hypertension": metrics}
             )
         lines = out.getvalue().splitlines()
@@ -22,6 +23,27 @@ class TestBaselineReport(unittest.TestCase):
         self.assertEqual([["26.0", "23.4"], ["-", "23.4"]], [row[-2:] for row in bp])
         self.assertEqual([["15.0", "12.3"], ["41.0", "12.3"]], [row[-2:] for row in statin])
         self.assertEqual(26.0, Kantor2015.baseline2007["anti-hypertensive use (%)"])
+        # the sources named in the column headers are spelled out
+        self.assertIn(f"Burke 2024: {Burke2024.citation}.", lines)
+        self.assertIn(f"Kantor 2015: {Kantor2015.citation}.", lines)
+
+
+class TestEventRatesNextToPublished(unittest.TestCase):
+    def test_published_rates_sit_next_to_the_simulated_ones(self):
+        rates = {
+            outcomeType: {"all": 300.0, "black": 280.0, "white": 310.0}
+            for outcomeType in (OutcomeType.MI, OutcomeType.DEATH, OutcomeType.DEMENTIA)
+        }
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            Validation._print_cv_rates_vs_published(rates)
+        rows = {line.split()[0]: line.split()[1:] for line in out.getvalue().splitlines()[2:]}
+        simulated = ["300.0", "280.0", "310.0"]
+        # MI: a range for all, values for black and white; death: all only; dementia: none
+        self.assertEqual(simulated + ["208.0-284.0", "189.0", "199.0"], rows["mi"])
+        self.assertEqual(simulated + ["729.0", "-", "-"], rows["death"])
+        self.assertEqual(simulated + ["-", "-", "-"], rows["dementia"])
+        self.assertEqual(set(Burke2024.cvIncidence), set(Validation._PUBLISHED_CV_RATES.values()))
 
 
 if __name__ == "__main__":

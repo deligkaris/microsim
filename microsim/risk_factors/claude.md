@@ -131,8 +131,7 @@ race, and sex by age group, and marks the cells that are off):
 with the mean within 0.3 NHANES standard deviations (10 points for shares) and the spread within
 0.7-1.3, 14 of 96 cells by age group are off, 7 of them on the mean; over all five tables 55 of
 336, 26 on the mean (varies by run). Open issues:
-- SBP about 5.5 mmHg low, mostly under age 56 (cohort vs US population; the random-zero device
-  correction was considered and declined)
+- SBP about 5.5 mmHg low, mostly under age 56 (cohort vs US population)
 - triglycerides about 19 mg/dL high: the US decline over time, which the models cannot follow (see
   the comment in `cohort_risk_model_repository.py`)
 - physical activity 12 to 23 points low at ages 66+
