@@ -21,13 +21,13 @@ are marked, 26 of them on the mean. The model forms are in `microsim/risk_factor
 | # | Issue | Evidence | Status |
 |---|---|---|---|
 | 1.1 | SBP is low | about 5.5 mmHg, mostly under age 56 | open. Cohorts differ from the US population |
-| 1.2 | Triglycerides are high | about 19 mg/dL | deliberate. US triglycerides fell over these years and the models have no calendar time |
+| 1.2 | Triglycerides are high | about 19 mg/dL | deliberate. US triglycerides fell over these years and the models have no calendar time (see the comment in `risk_factors/cohort_risk_model_repository.py`) |
 | 1.3 | Physical activity is low at ages 66+ | 12 to 23 points | open |
 | 1.4 | Total cholesterol and LDL are high in women aged 36-45 | about 0.3 SD | open |
 | 1.5 | Spread | HDL about 20% too wide; A1c and creatinine too narrow | open |
 | 1.6 | A1c at 6.5 or more | 16.6% vs 13.7% | open. Known cost of the `diabetes` term in the A1c model |
 | 1.7 | BP medication at ages 66+ | slightly high | open |
-| 1.8 | Alcohol | regular drinkers (1+ drinks a week) 33% vs 36%; about 12 points low in Black and Hispanic adults. People who start with under 1 drink a week count as non-drinkers after the first year unless they become regular drinkers | open |
+| 1.8 | Alcohol | regular drinkers (1+ drinks a week) 33% vs 36%; about 12 points low in Black and Hispanic adults. People who start with under 1 drink a week count as non-drinkers after the first year unless they become regular drinkers. The cohorts record few amounts under 1 drink a week and NHANES many, so compare the share at 1+ a week | open |
 | 1.9 | Default treatments do not act on risk factors | a statin does not lower LDL, BP medication does not lower SBP or DBP | open |
 | 1.10 | Smoking is fixed for life | after 18 years 25% current smokers vs 16%; former 20% vs 29% | planned. Smoking is a static risk factor, there is no quitting model |
 | 1.11 | Education is fixed for life | less than high school 25% vs 12%; college graduates 23% vs 32% | planned. See below |
@@ -45,6 +45,8 @@ The yearly model sees only AFib recorded at visits. A model on years at risk wit
 was tried (2026-12-10) and set aside: it gave two to five times GBD above age 70 and a simulated
 prevalence of 36% at 80+, probably because simulated deaths do not depend on AFib (not checked).
 Options not decided: a second incidence source for 80+, or making mortality depend on AFib.
+The baseline AFib model is not part of this issue: in NHANES 2017 as created it is within about 1.5
+points of GBD by age and gender (`Validation.afib_prevalence_at_baseline`, printed by `nhanes_baseline_pop`).
 
 ## 2. Outcomes
 

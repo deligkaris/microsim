@@ -17,6 +17,12 @@ from microsim.risk_factors.risk_factor import DynamicRiskFactorsType
 
 
 class GBD:
+    citation = (
+        "United States, year 2019, estimates of the Global Burden of Disease Study 2023: Global "
+        "Burden of Disease Collaborative Network, GBD 2023 Results, Institute for Health Metrics "
+        "and Evaluation (IHME), Seattle, 2024, https://vizhub.healthdata.org/gbd-results/"
+    )
+
     prevalence = {
         # Cardiovascular diseases
         OutcomeType.CARDIOVASCULAR.value: {

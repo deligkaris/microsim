@@ -130,30 +130,8 @@ on microsim's rounding rule.
 race, and sex by age group, and marks the cells that are off):
 with the mean within 0.3 NHANES standard deviations (10 points for shares) and the spread within
 0.7-1.3, 14 of 96 cells by age group are off, 7 of them on the mean; over all five tables 55 of
-336, 26 on the mean (varies by run). Open issues:
-- SBP about 5.5 mmHg low, mostly under age 56 (cohort vs US population)
-- triglycerides about 19 mg/dL high: the US decline over time, which the models cannot follow (see
-  the comment in `cohort_risk_model_repository.py`)
-- physical activity 12 to 23 points low at ages 66+
-- total cholesterol and LDL about 0.3 SD high in women aged 36-45
-- HDL spread about 20% too wide; A1c and creatinine spread narrow by SD
-- A1c: share at 6.5+ is 16.6% vs 13.7%
-- BP medication slightly high in people 66+
-- default treatments do not act on the risk factors (statin on LDL, BP medication on SBP/DBP)
-- smoking status is fixed for life: nobody quits or starts. After 18 years 25% are current smokers
-  vs 16% in NHANES 2017 (former 20% vs 29%)
-- education is fixed for life: after 18 years 25% have less than a high school diploma vs 12% in
-  NHANES 2017, and 23% are college graduates vs 32%. The young had not finished school in 1999, and
-  ages 18-19 are all coded "less than high school" in the NHANES file; part of the gap is unexplained
-  (categories 1-2 are also much higher in 1999 than in 2017 for people who were 38-47 in 1999)
-- AFib (not in NHANES; compared with GBD 2019). The yearly model, `Validation.afib_incidence`, printed
-  by `nhanes_over_time`: new cases at ages 80+ are about twice GBD (men 1,350-1,500 vs 750 per 100,000 a
-  year, women 1,100-1,180 vs 645); up to age 79 within about 25%. The cohorts keep rising with age where
-  GBD's incidence falls after 75-79; which is right is open. The baseline model,
-  `Validation.afib_prevalence_at_baseline`, printed by `nhanes_baseline_pop`: within about 1.5 points
-  of GBD by age and gender in NHANES 2017.
-- alcohol: regular drinkers 33% vs 36%; 12 points low in Black and Hispanic adults; the cohorts
-  record few amounts under 1 drink a week and NHANES many, so compare the share at 1+ a week
+336, 26 on the mean (varies by run). What is off, with the evidence and the status of each item, is
+listed in section 1 of `KNOWN_ISSUES.md` at the top of the repository.
 
 ## Key Files in This Module
 

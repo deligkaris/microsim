@@ -3,7 +3,7 @@ import io
 import unittest
 
 from microsim.outcomes.outcome import OutcomeType
-from microsim.reference import Burke2024, Kantor2015
+from microsim.reference import GBD, Burke2024, Kantor2015
 from microsim.validation import Validation
 
 
@@ -26,6 +26,12 @@ class TestBaselineReport(unittest.TestCase):
         # the sources named in the column headers are spelled out
         self.assertIn(f"Burke 2024: {Burke2024.citation}.", lines)
         self.assertIn(f"Kantor 2015: {Kantor2015.citation}.", lines)
+
+    def test_gbd_source_is_spelled_out(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            Validation._print_sources(GBD_2019=GBD)
+        self.assertIn(f"GBD 2019: {GBD.citation}.", out.getvalue().splitlines())
 
 
 class TestEventRatesNextToPublished(unittest.TestCase):

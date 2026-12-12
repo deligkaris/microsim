@@ -115,6 +115,7 @@ class Validation:
             n=popSize, year=2017, personFilters=None, nhanesWeights=True, distributions=False
         )
         afib = Validation.afib_prevalence_at_baseline(pop)
+        Validation._print_sources(GBD_2019=GBD)
         return {"2007": metrics2007, "2013Hypertension": metrics2013, "afib2017": afib}
 
     # --- over time validation by group (nhanes_over_time_by_group) ---
@@ -455,7 +456,7 @@ class Validation:
         )
         print("\nVALIDATION OF NEW AFIB CASES AGAINST GBD (NHANES has no AFib)")
         afibIncidence = Validation.afib_incidence(pop)
-        Validation._print_sources(Burke_2024=Burke2024)
+        Validation._print_sources(Burke_2024=Burke2024, GBD_2019=GBD)
         return {
             "byGroup": byGroup,
             "afibIncidence": afibIncidence,
