@@ -1450,6 +1450,8 @@ class Population:
         )
         self._print_rule()
         print(" " * 25, f"{outcomeType.value} incidence rate (first incidence only)")
+        years = self._waveCompleted + 1
+        print(" " * 25, f"pooled over the {years} simulated years, per person per year at risk")
         self._print_rule()
         print(" " * 19, "age", "  rate")
         for group, rate in summary["by_age"].items():

@@ -83,6 +83,7 @@ class TestOutcomeIncidence(unittest.TestCase):
     def test_print_shows_the_rates(self):
         text = _printed(self.pop.print_outcome_incidence, STROKE)
         self.assertIn("stroke incidence rate (first incidence only)", text)
+        self.assertIn("pooled over the 4 simulated years, per person per year at risk", text)
         self.assertIn(f"{'60-64':>23} {1 / 3:7.4f}", text)
         self.assertIn(f"{'rate (>=65)':>23} {1 / 9:7.4f}", text)
         self.assertIn(f"{'rate (overall)':>23} {2 / 16:7.4f}", text)
