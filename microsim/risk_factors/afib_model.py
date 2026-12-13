@@ -21,10 +21,10 @@ _PREVALENCE_INPUTS = {
 
 class AFibPrevalenceModel(LogisticRiskFactorModel):
     """Who has atrial fibrillation when a person is created (NHANES did not record it). A logistic
-    model fit on the cohort visits (cohort/afib_prevalence.py: age, gender, race, smoking, on BP
-    medication), with its intercept shifted to the GBD level: the cohorts give who is more likely
-    to have AFib, GBD gives how many. The yearly chance of developing AFib afterwards is the AFib
-    cohort model."""
+    model fit on the cohort visits (microsim_inputs/cohort/afib_prevalence.py: age, gender, race,
+    smoking, on BP medication), with its intercept shifted to the GBD level: the cohorts give who
+    is more likely to have AFib, GBD gives how many. The yearly chance of developing AFib
+    afterwards is the AFib cohort model."""
 
     # calibration.fit_afib_prevalence_shift: with it the survey-weighted share of NHANES 2017
     # adults with AFib equals what GBD prevalence (USA, 2019) implies for their age and gender

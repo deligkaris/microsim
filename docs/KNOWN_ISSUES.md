@@ -34,7 +34,7 @@ are marked, 26 of them on the mean. The model forms are in `microsim/risk_factor
 | 1.12 | New AFib cases at ages 80+ are about twice GBD 2019 | men about 1,350-1,500 vs 750 per 100,000 a year, women 1,100-1,180 vs 645; within about 25% up to age 79 | open. See below |
 
 **1.11 Education.** Two causes are confirmed: the young had not finished school in 1999, and ages 18-19
-are all coded "less than high school" in the NHANES file (`nhanes/derive.py`, `assign_kids_values`) and
+are all coded "less than high school" in the NHANES file (`microsim_inputs/nhanes/derive.py`, `assign_kids_values`) and
 keep that for life. One part is not explained: people aged 38-47 in 1999 have 16% in category 2
 against 7% for the same birth years in 2017.
 
@@ -82,7 +82,7 @@ Likely causes: the correction cells leave out race and education, and `draw_with
 ## 5. Cohort data behind the risk factor models
 
 The cohort files are private; only grouped summaries appear here. The corrections that are applied are
-listed in `microsim/cohort/claude.md`, each with its check (`Validation.cohort_data`).
+listed in `microsim_inputs/cohort/claude.md`, each with its check (`Validation.cohort_data`).
 
 | # | Issue | Evidence | Status |
 |---|---|---|---|
@@ -96,7 +96,7 @@ listed in `microsim/cohort/claude.md`, each with its check (`Validation.cohort_d
 | 5.8 | AFib is found at different rates by study | at ages 80+, visits with AFib range from 7.5% (MESA) to 21.3% (FOS) | open. Not corrected; the fit gives each study its own level and exports the average. See 1.12 |
 | 5.9 | Fasting glucose has steps between exams | CARDIA about +10 between two exams, ARIC and FOS smaller | open. Glucose is used only in the imputation |
 
-Checked 2026-12-12 against `cohort/corrections.py` and the checks report: no correction removes any of
+Checked 2026-12-12 against `microsim_inputs/cohort/corrections.py` and the checks report: no correction removes any of
 these. What limits 5.3, 5.4, 5.7 and 5.8 is that every fit has a study term, so a study's level does
 not distort the yearly change, only the exported level.
 

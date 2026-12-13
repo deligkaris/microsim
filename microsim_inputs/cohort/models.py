@@ -2,8 +2,8 @@
 
 import numpy as np
 
-import microsim.cohort.fit as fitModule
-from microsim.cohort.fit import (
+import microsim_inputs.cohort.fit as fitModule
+from microsim_inputs.cohort.fit import (
     A1C_SHIFT,
     BANDS_A1C,
     BANDS_BP,

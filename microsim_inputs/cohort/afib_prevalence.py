@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 import statsmodels.api as sm
 
-from microsim.cohort.fit import asSpec
+from microsim_inputs.cohort.fit import asSpec
 
 
 def prevalence_visits(imputedData):

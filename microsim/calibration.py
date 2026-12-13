@@ -151,8 +151,9 @@ def afib_prevalence_reference(age, gender):
 
 
 def afib_prevalence_linear_predictor(coefficients, df):
-    """The linear predictor of the AFib prevalence spec (cohort/afib_prevalence.py) for the rows
-    of an NHANES dataframe with microsim's column names, without any intercept shift."""
+    """The linear predictor of the AFib prevalence spec (microsim_inputs/cohort/afib_prevalence.py)
+    for the rows of an NHANES dataframe with microsim's column names, without any intercept
+    shift."""
     age, gender = df["age"].to_numpy(float), df["gender"].to_numpy(float)
     race, smoking = df["raceEthnicity"].to_numpy(int), df["smokingStatus"].to_numpy(int)
     values = {

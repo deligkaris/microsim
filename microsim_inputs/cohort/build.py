@@ -10,14 +10,14 @@ import shutil
 
 import pandas as pd
 
-from microsim.cohort import afib_prevalence as P
-from microsim.cohort import checks as K
-from microsim.cohort import corrections as C
-from microsim.cohort.impute import impute
-from microsim.cohort.load import clean_medication, join_medication, read_files
-from microsim.cohort.fit import addStartColumnsCurrent
-from microsim.cohort.models import afibPairs, fit_models
-from microsim.cohort.prepare import prepare
+from microsim_inputs.cohort import afib_prevalence as P
+from microsim_inputs.cohort import checks as K
+from microsim_inputs.cohort import corrections as C
+from microsim_inputs.cohort.impute import impute
+from microsim_inputs.cohort.load import clean_medication, join_medication, read_files
+from microsim_inputs.cohort.fit import addStartColumnsCurrent
+from microsim_inputs.cohort.models import afibPairs, fit_models
+from microsim_inputs.cohort.prepare import prepare
 from microsim.common.data_loader import get_absolute_datafile_path
 from microsim.regression_models.regression_model import RegressionModel
 

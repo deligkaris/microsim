@@ -21,7 +21,7 @@ poetry install  # Install dependencies in virtualenv
 
 ### Testing
 ```bash
-poetry run test  # Run all tests with unittest (discovers test_*.py in test/)
+poetry run test  # Run all tests with unittest (test_*.py in microsim/test/, then microsim_inputs/test/)
 python -m unittest microsim.test.test_<module_name>  # Run specific test module
 ```
 
@@ -35,7 +35,7 @@ poetry run format  # Format with ruff (line-length: 99)
 
 ### Directory Structure
 
-The codebase is organized into functional directories:
+The simulation code is in the `microsim/` package, organized into functional directories:
 - `common/`: Shared enums and data-access helpers (`AgeScope`, `PopulationType`, `VariableType`, `data_loader`) - See `microsim/common/claude.md` for detailed documentation
 - `person/`: The `Person` agent plus factory and filter utilities - See `microsim/person/claude.md` for detailed documentation
 - `population/`: `Population`, `PopulationFactory`, and the population model repositories - See `microsim/population/claude.md` for detailed documentation
@@ -47,9 +47,13 @@ The codebase is organized into functional directories:
 - `trials/`: Trial framework (orchestration, analysis, outcome assessment) - See `microsim/trials/claude.md` for detailed documentation
 - `test/`: Unit tests with fixtures and helpers - See `microsim/test/claude.md` for test guidelines
 - `data/`: NHANES and Kaiser datasets, model specifications
-- `nhanes/`: Downloads the NHANES files from CDC and rebuilds `data/fullyImputedDataset.dta` (`poetry run build-nhanes`) - See `microsim/nhanes/claude.md`
 - `reference/`: Outside reference numbers (GBD figures, published papers) that results are compared with or starting models are fit to - See `microsim/reference/claude.md`
-- `cohort/`: Fits the cohort risk factor models (`data/*CohortModelSpec.json`) from the private cohort files (`poetry run build-cohort-models --data <folder>`) - See `microsim/cohort/claude.md`
+
+Next to the package, at the top of the repository:
+- `microsim_inputs/`: the code that builds the files the simulation reads; it simulates nothing. Its tests are in `microsim_inputs/test/`
+  - `nhanes/`: Downloads the NHANES files from CDC and rebuilds `microsim/data/fullyImputedDataset.dta` (`poetry run build-nhanes`) - See `microsim_inputs/nhanes/claude.md`
+  - `cohort/`: Fits the cohort risk factor models (`microsim/data/*CohortModelSpec.json`) from the private cohort files (`poetry run build-cohort-models --data <folder>`) - See `microsim_inputs/cohort/claude.md`
+- `docs/`: guides for people: `INSTALL.md`, `KNOWN_ISSUES.md`, `OSC.md`
 
 ### Core Design Pattern: Repository + Factory
 
@@ -183,12 +187,11 @@ with each table; tolerances are `Validation.overTimeMeanTolerance`, `overTimeSha
 Both take `startYear` and `endYear` (NHANES survey years, 1999 to 2017 in steps of 2; default 1999 and
 2017), for example `Validation.nhanes_over_time_by_group(startYear=2007, endYear=2017)`. The comparison
 population starts at age 18 + the years simulated, with a younger age group added when that is below 36.
-`Validation.nhanes_baseline_pop()` builds the 2007 and the 2013 hypertension populations;
-`nhanes_baseline_pop_vs_published` prints them next to `Burke2024` and, for the 2007 statin and BP drug
-shares, `Kantor2015`.
+`Validation.nhanes_baseline_pop()` builds the 2007 and the 2013 hypertension populations and prints each
+next to `Burke2024` and, for the 2007 statin and BP drug shares, `Kantor2015`.
 `Validation.cohort_data(<folder of the private cohort files>)` prints the checks of the cohort data behind
 the cohort models (each correction with its explanation and its check before and after, then the
-imputation) and saves them as `cohort/built/checks/report.txt` and `report.html`; see `microsim/cohort/claude.md`.
+imputation) and saves them as `microsim_inputs/cohort/built/checks/report.txt` and `report.html`; see `microsim_inputs/cohort/claude.md`.
 
 AFib is not in NHANES, so it is compared with GBD 2019, in two places. `nhanes_baseline_pop` prints the
 share with AFib by age and gender in NHANES 2017 as created (`Validation.afib_prevalence_at_baseline`): the
@@ -196,6 +199,9 @@ check of the baseline AFib model, which acts only when a person is created. `nha
 cases per 100,000 a year by age and gender (`Validation.afib_incidence`): the check of the yearly model.
 
 **For clinical trial simulations with multiple arms and statistical comparisons, see `microsim/trials/claude.md`**
+
+### Running on the Ohio Supercomputer Center
+`docs/OSC.md` describes how jobs are submitted there (the `submic` script, the job file, setup for a new user).
 
 ## Important Enumerations
 
@@ -250,11 +256,11 @@ class TestPopulation(unittest.TestCase):
 
 ## Known Issues
 
-`KNOWN_ISSUES.md` lists what is known to be off, what was left on purpose, and what is planned. Read it before reporting a finding as new, and update it in the commit that finds or resolves an issue.
+`docs/KNOWN_ISSUES.md` lists what is known to be off, what was left on purpose, and what is planned. Read it before reporting a finding as new, and update it in the commit that finds or resolves an issue.
 
 ## Working Rules
 
-1. **Participant data stays private:** any command run on participant-level data (the private cohort files or any other restricted study data) prints grouped summaries only: no participant IDs, no dates, no individual rows. No such file, path to it, or participant-level value enters the repository. See `microsim/cohort/claude.md`
+1. **Participant data stays private:** any command run on participant-level data (the private cohort files or any other restricted study data) prints grouped summaries only: no participant IDs, no dates, no individual rows. No such file, path to it, or participant-level value enters the repository. See `microsim_inputs/cohort/claude.md`
 2. **Malformed data fails loudly:** code must raise on a malformed data file so the file gets fixed, never quietly absorb it (for example `set_index`, not a `groupby().sum()` that merges duplicate rows). Cover a data file's format with tests
 3. **No test-only arguments:** production code gets no argument that exists only so tests can steer it. Tests steer from outside: process-wide state set and restored, `mock.patch`, or lower-level helpers
 4. **Main guard:** a script that runs microsim with multiprocessing (`advance_parallel`, `nWorkers`, `Trial`) puts its body under `if __name__ == "__main__":`. macOS workers re-import the script and would otherwise rerun all of it

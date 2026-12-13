@@ -76,20 +76,21 @@ class Validation:
     @staticmethod
     def nhanes_baseline_pop():
         """This function performs the simulation for the validation of the creation of the
-        population (baseline models only).
+        population (baseline models only). Each population is printed next to its published
+        values: Burke2024 Table 2, and Kantor2015 for the 2007 statin and BP drug shares.
         Returns {"2007": metrics, "2013Hypertension": metrics, "afib2017": table}: the Table 2
-        quantities of each of the two populations (see _baseline_metrics), for
-        nhanes_baseline_pop_vs_published, and AFib by age and gender in NHANES 2017 as created
-        against GBD (afib_prevalence_at_baseline)."""
+        quantities of each of the two populations (see _baseline_metrics), and AFib by age and
+        gender in NHANES 2017 as created against GBD (afib_prevalence_at_baseline)."""
         print("\nVALIDATION OF BASELINE SIMULATED POPULATION")
-        print("2007 Nhanes")
+        Validation._print_section("2007 Nhanes")
         popSize = 100000
         pop = PopulationFactory.get_nhanes_population(
             n=popSize, year=2007, personFilters=None, nhanesWeights=True, distributions=False
         )
         pop.print_baseline_summary()
         metrics2007 = Validation._baseline_metrics(pop)
-        print("\n2013 Hypertension")
+        Validation._print_baseline_vs_published("2007", metrics2007)
+        Validation._print_section("2013 Hypertension")
         # hypertension as Burke2024 defines it in Table 2: SBP > 140/90 mm Hg or on any
         # anti-hypertensive medication. Selecting only those on medication would make a population
         # that is 100% medicated, which is not the population the published estimates describe.
@@ -108,14 +109,15 @@ class Validation:
         )
         pop.print_baseline_summary()
         metrics2013 = Validation._baseline_metrics(pop)
+        Validation._print_baseline_vs_published("2013Hypertension", metrics2013)
         # AFib is not in NHANES: the baseline AFib model against GBD 2019, on the survey year
         # closest to it
-        print("\n2017 Nhanes, AFib")
+        Validation._print_section("2017 Nhanes, AFib")
         pop = PopulationFactory.get_nhanes_population(
             n=popSize, year=2017, personFilters=None, nhanesWeights=True, distributions=False
         )
         afib = Validation.afib_prevalence_at_baseline(pop)
-        Validation._print_sources(GBD_2019=GBD)
+        Validation._print_sources(Burke_2024=Burke2024, Kantor_2015=Kantor2015, GBD_2019=GBD)
         return {"2007": metrics2007, "2013Hypertension": metrics2013, "afib2017": afib}
 
     # --- over time validation by group (nhanes_over_time_by_group) ---
@@ -322,8 +324,8 @@ class Validation:
         nhanes = Validation._over_time_frame(nhanesPop._people, 0)
         groups = Validation._over_time_groups(lowAge=18 + nYears)
         table = Validation._group_table(sim, nhanes, groups)
-        print(
-            f"\nVALIDATION OF VASCULAR RISK FACTORS OVER TIME BY GROUP, {startYear} TO {endYear}"
+        Validation._print_section(
+            f"VALIDATION OF VASCULAR RISK FACTORS OVER TIME BY GROUP, {startYear} TO {endYear}"
         )
         print(
             f"simulated: {len(sim)} people alive after {nYears} years; "
@@ -431,9 +433,15 @@ class Validation:
             nWorkers, distributions, startYear, endYear
         )
 
-        print(f"\nVALIDATION OF VASCULAR RISK FACTORS OVER TIME, {startYear} TO {endYear}")
-        pop.plot_vascular_rfs_last_wave(nhanesPop, path=path)
+        Validation._print_section(
+            f"VALIDATION OF VASCULAR RISK FACTORS OVER TIME, {startYear} TO {endYear}"
+        )
         years = Validation._over_time_years(startYear, endYear)
+        pop.plot_vascular_rfs_last_wave(
+            nhanesPop,
+            path=path,
+            labels=(f"NHANES {startYear} simulated {years} years", f"NHANES {endYear}"),
+        )
         print(
             f"self: NHANES {startYear} adults simulated {years} years; "
             f"other: NHANES {endYear}, ages {18 + years} and over"
@@ -445,16 +453,16 @@ class Validation:
                 + ", ".join([f"{rf} {stat} {value:g}" for (rf, stat), value in quoted.items()])
             )
         pop.print_lastyear_summary_comparison(nhanesPop)
-        print("\nVALIDATION OF CV EVENT INCIDENCE AND MORTALITY")
+        Validation._print_section("VALIDATION OF CV EVENT INCIDENCE AND MORTALITY")
         cvRates = pop.get_cv_standardized_rates()
         Validation._print_cv_rates_vs_published(cvRates)
-        print("\nVALIDATION OF DEMENTIA INCIDENCE")
+        Validation._print_section("VALIDATION OF DEMENTIA INCIDENCE")
         dementiaIncidence = pop.get_outcome_incidence(OutcomeType.DEMENTIA)
         pop.print_outcome_incidence(outcomeType=OutcomeType.DEMENTIA, summary=dementiaIncidence)
         byGroup = Validation.nhanes_over_time_by_group(
             pop, nhanesPop, startYear=startYear, endYear=endYear
         )
-        print("\nVALIDATION OF NEW AFIB CASES AGAINST GBD (NHANES has no AFib)")
+        Validation._print_section("VALIDATION OF NEW AFIB CASES AGAINST GBD (NHANES has no AFib)")
         afibIncidence = Validation.afib_incidence(pop)
         Validation._print_sources(Burke_2024=Burke2024, GBD_2019=GBD)
         return {
@@ -471,10 +479,11 @@ class Validation:
         """This function creates and advances a control and a treated population in order to
         estimate the
         BP medication treatment effect on the MI relative risk and the stroke relative risk.
+        The arm with 1 medication added is printed next to the meta-analysis of BP-lowering
+        trials that Burke2024 calibrated against, which covers a single added medication.
         Returns {bpMedsAdded: {"strokeRR", "miRR", "strokeRRs", "miRRs"}}, the mean relative risk
-        of each arm over its simulations and the individual simulation results, for
-        nhanes_treatment_effects_vs_published."""
-        print("\nVALIDATION OF TREATMENT EFFECTS")
+        of each arm over its simulations and the individual simulation results."""
+        Validation._print_section("VALIDATION OF TREATMENT EFFECTS")
         nYears = 5
         nSimulations = 4
         results = dict()
@@ -484,7 +493,8 @@ class Validation:
         for bpMedsAdded in [1, 2, 3, 4]:
             miRRList = list()
             strokeRRList = list()
-            print(f"\nbpMedsAdded={bpMedsAdded}")
+            title = f"bpMedsAdded={bpMedsAdded}"
+            print(f"\n{title}\n{'-' * len(title)}")
             for i in range(nSimulations):
                 td = NhanesTrialDescription(
                     trialType=TrialType.COMPLETELY_RANDOMIZED,
@@ -521,11 +531,20 @@ class Validation:
                 "strokeRRs": strokeRRList,
                 "miRRs": miRRList,
             }
+            if bpMedsAdded == 1:
+                Validation._print_treatment_effects_vs_published(results[1])
+        Validation._print_sources(Burke_2024=Burke2024)
         return results
 
     # ==========================================================================
     # The NHANES validation results next to the published values of Burke2024
     # ==========================================================================
+
+    @staticmethod
+    def _print_section(title):
+        """Prints the title of a section of a validation printout between two long lines."""
+        rule = "=" * 80
+        print(f"\n{rule}\n{title}\n{rule}")
 
     @staticmethod
     def _print_sources(**papers):
@@ -558,44 +577,43 @@ class Validation:
                 + "".join([f"{fmt.format(value):>14}" for value in values])
             )
 
-    @staticmethod
-    def nhanes_baseline_pop_vs_published(results):
-        """Prints the baseline populations next to the published NHANES estimates of Table 2,
-        and the 2007 treatment shares next to Kantor2015.
-        results: what nhanes_baseline_pop returns."""
-        for title, source, column, published, metrics in [
+    # per population of nhanes_baseline_pop: (title, header of the published column, values)
+    _PUBLISHED_BASELINE = {
+        "2007": [
             (
                 "All adults: microsim's NHANES 2007 population as created, next to"
                 " Burke 2024 Table 2 (NHANES 2007-2010)",
                 "Burke 2024",
-                "microsim",
                 Burke2024.baseline2007,
-                results["2007"],
             ),
             (
                 "All adults, treatments: microsim's NHANES 2007 population as created, next to"
                 " Kantor 2015 Table 2 (NHANES 2007-2008, ages 20+)",
                 "Kantor 2015",
-                "microsim",
                 Kantor2015.baseline2007,
-                results["2007"],
             ),
+        ],
+        "2013Hypertension": [
             (
                 "Adults with hypertension: microsim's NHANES 2013 population as created, next to"
                 " Burke 2024 Table 2 (NHANES 2013)",
                 "Burke 2024",
-                "microsim",
                 Burke2024.baseline2013Hypertension,
-                results["2013Hypertension"],
             ),
-        ]:
+        ],
+    }
+
+    @staticmethod
+    def _print_baseline_vs_published(population, metrics):
+        """Prints the _baseline_metrics of one population of nhanes_baseline_pop ("2007" or
+        "2013Hypertension") next to the published values."""
+        for title, source, published in Validation._PUBLISHED_BASELINE[population]:
             Validation._print_side_by_side(
                 title,
                 source,
-                [column],
+                ["microsim"],
                 [(quantity, value, [metrics[quantity]]) for quantity, value in published.items()],
             )
-        Validation._print_sources(Burke_2024=Burke2024, Kantor_2015=Kantor2015)
 
     # the Burke2024.cvIncidence entry of each standardized rate that has one
     _PUBLISHED_CV_RATES = {
@@ -633,17 +651,13 @@ class Validation:
             print(line)
 
     @staticmethod
-    def nhanes_treatment_effects_vs_published(results):
-        """Prints the estimated BP medication treatment effects next to the meta-analysis of
-        BP-lowering trials that Burke2024 calibrated against. The meta-analysis covers a single
-        added medication, so that is the arm printed here; nhanes_treatment_effects prints all
-        of the arms it runs.
-        results: what nhanes_treatment_effects returns."""
-        if 1 not in results:
-            return
+    def _print_treatment_effects_vs_published(arm):
+        """Prints the relative risks of the arm with 1 BP medication added (its entry of the
+        nhanes_treatment_effects results) next to the meta-analysis of BP-lowering trials that
+        Burke2024 calibrated against."""
         relativeRisks = {
-            "stroke RR, 1 BP medication added": results[1]["strokeRR"],
-            "MI RR, 1 BP medication added": results[1]["miRR"],
+            "stroke RR, 1 BP medication added": arm["strokeRR"],
+            "MI RR, 1 BP medication added": arm["miRR"],
         }
         Validation._print_side_by_side(
             "Relative risk with 1 BP medication added: simulated trial, next to the meta-analysis"
@@ -656,7 +670,6 @@ class Validation:
             ],
             fmt="{:.2f}",
         )
-        Validation._print_sources(Burke_2024=Burke2024)
 
     @staticmethod
     def nhanes_burke2024_report(
@@ -691,15 +704,14 @@ class Validation:
         print("The Burke 2024 columns hold the external values the paper validated MICROSIM")
         print("against: survey-weighted NHANES estimates, population-based incidence studies,")
         print("US population mortality, and a meta-analysis of BP-lowering trials.")
-        print("Each section below names its sources.")
+        print("Each function names its sources.")
         print("\nThe runs printed here differ from the ones the paper describes: 100,000 people")
         print("rather than 500,000 at baseline and 250,000 over time, 4 simulations rather than")
         print("15 for the treatment effects, and a population advanced over time that excludes")
         print("prior stroke and MI like the paper's but, unlike the paper's, not prior dementia.")
 
-        Validation.nhanes_baseline_pop_vs_published(baselineResults)
-        print("\nThe over time results are printed next to Burke 2024 by nhanes_over_time itself.")
-        Validation.nhanes_treatment_effects_vs_published(treatmentEffectsResults)
+        print("\nEach result is printed next to its published value by the function that")
+        print("produces it: nhanes_baseline_pop, nhanes_over_time, nhanes_treatment_effects.")
 
     @staticmethod
     def nhanes(path=None, compare=True, nWorkers=5, distributions=False):
@@ -725,15 +737,16 @@ class Validation:
 
     @staticmethod
     def cohort_data(dataDir, allChecks=False):
-        """Prints the checks of the cohort data behind the cohort models (cohort/checks.py): each
-        correction with its explanation and its check before and after, then the imputation
-        checks. Also saves them in cohort/built/checks/ as report.txt and, with the plots, as
-        report.html, and prints the commands that open the two.
+        """Prints the checks of the cohort data behind the cohort models
+        (microsim_inputs/cohort/checks.py): each correction with its explanation and its check
+        before and after, then the imputation checks. Also saves them in
+        microsim_inputs/cohort/built/checks/ as report.txt and, with the plots, as report.html,
+        and prints the commands that open the two.
         dataDir is the folder holding the private cohort files; allChecks adds every check of
         the raw data next to the corrected data. Fits nothing and writes no model. Takes about 5
         minutes (the imputation)."""
         # imported here: the cohort checks switch matplotlib to a backend that only saves files
-        from microsim.cohort.build import build
+        from microsim_inputs.cohort.build import build
 
         build(os.path.expanduser(dataDir), checksOnly="imputed", allChecks=allChecks)
 

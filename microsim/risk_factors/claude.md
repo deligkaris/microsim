@@ -75,8 +75,8 @@ Risk factor model parameters (regression coefficients, intercepts, variance) are
 
 These JSON specifications are loaded by the model repositories and used to parameterize the statistical models.
 
-The cohort specs are fit by `microsim/cohort/` (`poetry run build-cohort-models --data <folder>`, private
-data), see `microsim/cohort/claude.md`.
+The cohort specs are fit by `microsim_inputs/cohort/` (`poetry run build-cohort-models --data <folder>`, private
+data), see `microsim_inputs/cohort/claude.md`.
 
 **Cohort specs are one-year steps**, fit on the pooled cohorts only (NHANES is used only to validate;
 no calendar time, no level adjustment to NHANES). Base form:
@@ -97,7 +97,7 @@ SD is the year-to-year noise, drawn every year (`draw_residual=True` in
 | Statin | on/off | pairs starting 2000 or later; age in 6 categories |
 | BP medication | two specs | pairs starting 2000 or later, last SBP and DBP in both: `anyAntiHypertensive` (on/off, age categories) and `antiHypertensiveExtra` (treated people take 1 + a rounded count) |
 | Alcohol | two specs | `anyAlcohol`: regular drinker (1+ drinks a week), on/off; `alcoholAmount`: the amount for regular drinkers, log scale, never below 1. Its last value is the amount the last time the person was a regular drinker, with a `newDrinker` term for first-time drinkers. A person who is not a regular drinker is recorded as 0 |
-| AFib | on/off, permanent | for people without AFib, the yearly chance of developing it; no own history mean; age as a line whose slope changes at 75, each age term also by gender. Sees only AFib recorded at visits, see `cohort/claude.md` |
+| AFib | on/off, permanent | for people without AFib, the yearly chance of developing it; no own history mean; age as a line whose slope changes at 75, each age term also by gender. Sees only AFib recorded at visits, see `microsim_inputs/cohort/claude.md` |
 
 **Equations.** `y` is the risk factor on the model's scale (the value, its log, or `log(A1c - 4)`).
 
@@ -131,7 +131,7 @@ race, and sex by age group, and marks the cells that are off):
 with the mean within 0.3 NHANES standard deviations (10 points for shares) and the spread within
 0.7-1.3, 14 of 96 cells by age group are off, 7 of them on the mean; over all five tables 55 of
 336, 26 on the mean (varies by run). What is off, with the evidence and the status of each item, is
-listed in section 1 of `KNOWN_ISSUES.md` at the top of the repository.
+listed in section 1 of `docs/KNOWN_ISSUES.md`.
 
 ## Key Files in This Module
 
@@ -141,7 +141,7 @@ listed in section 1 of `KNOWN_ISSUES.md` at the top of the repository.
 - `initialization_model_repository.py`: `InitializationModelRepository` — seeds PVD, AFIB, WAIST, EDUCATION, ALCOHOL, MODALITY at Person construction
 - Individual model files:
   - `age_model.py`: Age progression
-  - `afib_model.py`: Atrial fibrillation at baseline: a logistic model fit on the cohort visits (age, gender, race, smoking, on BP medication) with its intercept shifted to the GBD level; derivation in `cohort/claude.md`. The yearly model is the AFib cohort spec
+  - `afib_model.py`: Atrial fibrillation at baseline: a logistic model fit on the cohort visits (age, gender, race, smoking, on BP medication) with its intercept shifted to the GBD level; derivation in `microsim_inputs/cohort/claude.md`. The yearly model is the AFib cohort spec
   - `pvd_model.py`: Peripheral vascular disease
   - `waist_model.py`: Waist circumference
   - `alcohol_model.py`: Alcohol consumption at baseline (initialization; the yearly model is the two alcohol cohort specs)

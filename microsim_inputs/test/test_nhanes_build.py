@@ -7,8 +7,8 @@ from unittest import mock
 import numpy as np
 import pandas as pd
 
-from microsim.nhanes import derive, download, load
-from microsim.nhanes.impute import impute
+from microsim_inputs.nhanes import derive, download, load
+from microsim_inputs.nhanes.impute import impute
 from microsim.risk_factors.education import Education
 
 

@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import norm
 
-from microsim.cohort import checks, corrections, fit, load
+from microsim_inputs.cohort import checks, corrections, fit, load
 from microsim.population.population_factory import PopulationFactory
 from microsim.regression_models.probit_risk_factor_model import ProbitRiskFactorModel
 from microsim.regression_models.regression_model import RegressionModel
@@ -223,12 +223,12 @@ class TestValidationEntry(unittest.TestCase):
                 Validation.cohort_data(folder)
 
     def test_cohort_data_runs_every_check_and_no_fit(self):
-        with mock.patch("microsim.cohort.build.build") as build:
+        with mock.patch("microsim_inputs.cohort.build.build") as build:
             Validation.cohort_data("~/somewhere")
         build.assert_called_once_with(
             os.path.expanduser("~/somewhere"), checksOnly="imputed", allChecks=False
         )
-        with mock.patch("microsim.cohort.build.build") as build:
+        with mock.patch("microsim_inputs.cohort.build.build") as build:
             Validation.cohort_data("~/somewhere", allChecks=True)
         self.assertTrue(build.call_args.kwargs["allChecks"])
 

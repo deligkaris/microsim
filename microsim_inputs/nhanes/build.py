@@ -6,10 +6,10 @@ import os
 import shutil
 
 from microsim.common.data_loader import get_absolute_datafile_path
-from microsim.nhanes.derive import derive_variables
-from microsim.nhanes.download import download_all, get_drug_datafile
-from microsim.nhanes.impute import impute, prepare_regress_df
-from microsim.nhanes.load import load_all_years
+from microsim_inputs.nhanes.derive import derive_variables
+from microsim_inputs.nhanes.download import download_all, get_drug_datafile
+from microsim_inputs.nhanes.impute import impute, prepare_regress_df
+from microsim_inputs.nhanes.load import load_all_years
 
 # the rebuilt file (ignored by git); microsim reads data/fullyImputedDataset.dta
 BUILT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "built")

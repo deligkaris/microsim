@@ -5,7 +5,7 @@ import os
 import numpy as np
 import pandas as pd
 
-from microsim.nhanes.download import RAW_DIR
+from microsim_inputs.nhanes.download import RAW_DIR
 
 # labs whose missing file would otherwise only show up as a column of imputed values
 _LABS = ["tot_chol", "hdl", "trig", "ldl", "a1c", "serumCreatinine"]

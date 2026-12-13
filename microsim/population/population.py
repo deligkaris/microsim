@@ -1675,11 +1675,12 @@ class Population:
             plt.clf()
             print("exported results as PNG figures")
 
-    def plot_vascular_rfs_last_wave(self, other, path=None):
+    def plot_vascular_rfs_last_wave(self, other, path=None, labels=("self", "other")):
         """Histogram every dynamic risk factor at the last wave, overlaid with `other`
         for risk factors that have an NHANES counterpart (per PersonFactory.microsimToNhanes).
         other: a Population instance to compare against.
-        path: directory to save the figure to; if None, the figure is shown interactively."""
+        path: directory to save the figure to; if None, the figure is shown interactively.
+        labels: the names of self and other in the legend."""
         dynamicRiskFactors = self._dynamicRiskFactors
         nRows = (
             len(dynamicRiskFactors) + 1
@@ -1695,7 +1696,8 @@ class Population:
                 col = 1
             if rf in PersonFactory.microsimToNhanes.keys():
                 rfListNhanes = other.get_attr_at_index(rf, -1)
-                ax[row, col].hist([rfList, rfListNhanes], bins=20, density=True)
+                ax[row, col].hist([rfList, rfListNhanes], bins=20, density=True, label=labels)
+                handles = ax[row, col].get_legend_handles_labels()[0]
             else:
                 ax[row, col].hist(rfList, bins=20, density=True)
             ax[row, col].set_xlabel(rf)
@@ -1704,7 +1706,8 @@ class Population:
             ax[nRows - 1, 1].axis("off")
         plt.suptitle("probability densities for all dynamic risk factors")
         # plt.subplots_adjust(wspace=0.5, hspace=0.7)
-        plt.tight_layout()
+        plt.tight_layout(rect=(0, 0, 1, 0.97))  # room above the panels for the key
+        fig.legend(handles, labels, loc="upper right", ncol=2)  # one key for all panels
         if path is None:
             plt.show()
         else:

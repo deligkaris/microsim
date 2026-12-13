@@ -21,7 +21,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from scipy.stats import norm  # noqa: E402
 
-from microsim.cohort.corrections import smoking_blanks  # noqa: E402
+from microsim_inputs.cohort.corrections import smoking_blanks  # noqa: E402
 
 # --- visit table ---
 

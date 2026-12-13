@@ -1,6 +1,6 @@
 # Cohort Models Build
 
-Fits the 18 cohort models microsim uses (`data/*CohortModelSpec.json`) from two files of pooled
+Fits the 18 cohort models microsim uses (`microsim/data/*CohortModelSpec.json`) from two files of pooled
 cohort data: ARIC, CARDIA, CHS, FOS, MESA and NOMAS, one row per person and visit.
 
 **The data is private.** `combinedCohort.dta` and `meds.dta` are never in the repo; the code reads
@@ -10,7 +10,7 @@ no participant-level value. Tests use made-up tables. Checks return grouped summ
 ## Run
 
 ```bash
-poetry run build-cohort-models --data <folder>                     # writes microsim/cohort/built/
+poetry run build-cohort-models --data <folder>                     # writes microsim_inputs/cohort/built/
 poetry run build-cohort-models --data <folder> --checks            # also the checks, see below
 poetry run build-cohort-models --data <folder> --checks --all-checks   # also every check, raw next to corrected
 poetry run build-cohort-models --data <folder> --checks-only raw   # only the checks of the untouched files
@@ -64,7 +64,7 @@ The reason and the sources of each correction are in the function's docstring.
 - A variable with fewer than 50 measured rows in a study gets no shift for that study.
 
 ### 5. Fit
-- The yearly form and its equations: `risk_factors/claude.md`.
+- The yearly form and its equations: `microsim/risk_factors/claude.md`.
 - Only pairs of visits where the risk factor was measured at both ends, 0.25 to 10 years apart,
   rounded to whole yearly steps.
 - The study is a fixed effect, averaged out when the model is exported.
@@ -88,8 +88,8 @@ Every step of this derivation is code in the repository:
 |---|---|---|
 | 1. The visits | `afib_prevalence.prevalence_visits` | the visits of the prepared table with AFib recorded |
 | 2. The fit | `afib_prevalence.fit_afib_prevalence`, `to_spec` | logistic regression; study averaged out; written as `afibPrevalenceCohortModelSpec.json` |
-| 3. The level | `calibration.fit_afib_prevalence_shift` | the shift of the intercept at which NHANES 2017 adults have the AFib share GBD prevalence implies for their age and gender mix |
-| 4. In the simulation | `risk_factors/afib_model.py` | `AFibPrevalenceModel` = the spec + the shift (`_interceptShift`); `test_afib_prevalence_model` checks the shift equals step 3 |
+| 3. The level | `calibration.fit_afib_prevalence_shift` (`microsim/calibration.py`) | the shift of the intercept at which NHANES 2017 adults have the AFib share GBD prevalence implies for their age and gender mix |
+| 4. In the simulation | `microsim/risk_factors/afib_model.py` | `AFibPrevalenceModel` = the spec + the shift (`_interceptShift`); `test_afib_prevalence_model` checks the shift equals step 3 |
 
 - Form: age and age squared, each also times gender; gender; race; smoking; on BP medication. The reasons,
   including why SBP, BMI and DBP are left out, are in the module docstring.
@@ -103,7 +103,7 @@ Every step of this derivation is code in the repository:
 
 `--checks` tells the story of the data work in order, printed and saved as `built/checks/report.txt`
 and, with the plots, as one page, `built/checks/report.html`; the commands that open the two are
-printed at the end. `Validation.cohort_data(<folder>)` (`validation.py`) does the same and fits
+printed at the end. `Validation.cohort_data(<folder>)` (`microsim/validation.py`) does the same and fits
 nothing; it equals `--checks-only imputed`.
 
 - One section per step: the data, each correction, AFib (what its model is fit on), the far-out values,
@@ -121,5 +121,5 @@ nothing; it equals `--checks-only imputed`.
 
 ## Tests
 
-`test/test_cohort_build.py`: the fit functions recover known parameters from simulated yearly data
+`microsim_inputs/test/test_cohort_build.py`: the fit functions recover known parameters from simulated yearly data
 seen at mixed gaps; the join and each correction on a few made-up rows. No cohort data.

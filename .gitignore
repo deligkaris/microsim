@@ -193,7 +193,7 @@ microsim/.DS_Store
 !.claude/settings.json
 
 # NHANES rebuild: raw CDC files and the rebuilt dataframe
-microsim/nhanes/raw/
-microsim/nhanes/built/
-microsim/cohort/built/
+microsim_inputs/nhanes/raw/
+microsim_inputs/nhanes/built/
+microsim_inputs/cohort/built/
 microsim/reference/gbd_files/

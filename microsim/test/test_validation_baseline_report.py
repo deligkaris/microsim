@@ -13,9 +13,9 @@ class TestBaselineReport(unittest.TestCase):
         metrics.update({"anti-hypertensive use (%)": 23.4, "statin use (%)": 12.3})
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            Validation.nhanes_baseline_pop_vs_published(
-                {"2007": metrics, "2013Hypertension": metrics}
-            )
+            Validation._print_baseline_vs_published("2007", metrics)
+            Validation._print_baseline_vs_published("2013Hypertension", metrics)
+            Validation._print_sources(Burke_2024=Burke2024, Kantor_2015=Kantor2015)
         lines = out.getvalue().splitlines()
         bp = [line.split() for line in lines if line.startswith("anti-hypertensive use")]
         statin = [line.split() for line in lines if line.startswith("statin use")]
@@ -32,6 +32,15 @@ class TestBaselineReport(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             Validation._print_sources(GBD_2019=GBD)
         self.assertIn(f"GBD 2019: {GBD.citation}.", out.getvalue().splitlines())
+
+    def test_treatment_effects_sit_next_to_the_meta_analysis(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            Validation._print_treatment_effects_vs_published({"strokeRR": 0.81, "miRR": 0.92})
+        lines = [line.split() for line in out.getvalue().splitlines()]
+        stroke = next(line for line in lines if line[:2] == ["stroke", "RR,"])
+        published = Burke2024.treatmentEffects["stroke RR, 1 BP medication added"]
+        self.assertEqual([f"{published:.2f}", "0.81"], stroke[-2:])
 
 
 class TestEventRatesNextToPublished(unittest.TestCase):

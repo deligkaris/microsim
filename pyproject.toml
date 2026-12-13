@@ -4,6 +4,7 @@ version = "0.0.1"
 description = "Open-source chronic disease simulation framework for population health"
 authors = []
 license = "MIT"
+packages = [{include = "microsim"}, {include = "microsim_inputs"}]
 
 [tool.poetry.dependencies]
 python = ">=3.12"
@@ -24,8 +25,8 @@ ruff = "^0.16.9"
 test = "scripts.test:main"
 lint = "scripts.lint:main"
 format = "scripts.format:main"
-build-nhanes = "microsim.nhanes.build:main"
-build-cohort-models = "microsim.cohort.build:main"
+build-nhanes = "microsim_inputs.nhanes.build:main"
+build-cohort-models = "microsim_inputs.cohort.build:main"
 
 [tool.ruff]
 line-length = 99

@@ -1,17 +1,17 @@
 # NHANES Dataframe Build
 
 Downloads the NHANES files from CDC and builds the dataframe microsim reads,
-`data/fullyImputedDataset.dta`: one row per NHANES participant, all ages, survey cycles 1999-2000
+`microsim/data/fullyImputedDataset.dta`: one row per NHANES participant, all ages, survey cycles 1999-2000
 to 2017-2018 (101,316 rows), with no missing value in any risk factor or treatment.
 
 ## Run
 
 ```bash
-poetry run build-nhanes            # writes microsim/nhanes/built/fullyImputedDataset.dta
+poetry run build-nhanes            # writes microsim_inputs/nhanes/built/fullyImputedDataset.dta
 poetry run build-nhanes --install  # also replaces microsim/data/fullyImputedDataset.dta
 ```
 
-- The first run downloads about 300 MB into `microsim/nhanes/raw/<cycle>/`; later runs reuse the files.
+- The first run downloads about 300 MB into `microsim_inputs/nhanes/raw/<cycle>/`; later runs reuse the files.
   A build takes about 1.5 minutes.
 - `raw/` and `built/` are ignored by git.
 - The same code and raw files always give the same file, byte for byte (fixed imputation seed
@@ -84,4 +84,4 @@ on mortality.
 
 ## Tests
 
-`test/test_nhanes_build.py` runs the functions on small hand-made tables; it needs no network.
+`microsim_inputs/test/test_nhanes_build.py` runs the functions on small hand-made tables; it needs no network.
