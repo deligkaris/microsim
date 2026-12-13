@@ -93,5 +93,4 @@ Unset, each falls back to the project default written at the top of `submic`.
 
 - **Memory:** a trial of 500,000 people holds about 22 GB of people.
 - **Time:** ask for more than you expect; a job that reaches its time limit is stopped and returns no log.
-- **Workers:** more is not always faster. On a laptop, `nhanes_treatment_effects` with 20,000 people
-  took 9 minutes on 1 worker and 16 minutes on 4. Time a small case before a large run.
+- **Workers:** time a small case before a large run.
