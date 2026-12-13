@@ -88,9 +88,3 @@ echo 'export MICROSIM_DIR=/path/to/your/microsim' >> ~/.bashrc
 | `MICROSIM_CONDA_MODULE` | the conda module that is loaded | when OSC retires the default one |
 
 Unset, each falls back to the project default written at the top of `submic`.
-
-## Sizing a job
-
-- **Memory:** a trial of 500,000 people holds about 22 GB of people.
-- **Time:** ask for more than you expect; a job that reaches its time limit is stopped and returns no log.
-- **Workers:** time a small case before a large run.
