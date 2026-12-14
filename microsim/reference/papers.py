@@ -72,17 +72,38 @@ class Burke2024:
 
 class Kantor2015:
     """Kantor et al., "Trends in Prescription Drug Use Among Adults in the United States From
-    1999-2012", JAMA 314(17):1818-1831 (2015), Table 2: survey-weighted NHANES 2007-2008, drugs
+    1999-2012", JAMA 314(17) (2015), Table 2: survey-weighted NHANES 2007-2008, drugs
     taken in the prior 30 days, adults 20 and over."""
 
     citation = (
         "Kantor et al., Trends in Prescription Drug Use Among Adults in the United States From "
-        "1999-2012, JAMA 314(17):1818-1831, 2015"
+        "1999-2012, JAMA 314(17), 2015, "
+        "https://jamanetwork.com/journals/jama/fullarticle/2467552"
     )
 
     baseline2007 = {
         "anti-hypertensive use (%)": 26.0,
         "statin use (%)": 15.0,
+    }
+
+
+class Rosinger2017:
+    """Rosinger et al., "Trends in Total Cholesterol, Triglycerides, and Low-Density Lipoprotein
+    in US Adults, 1999-2014", JAMA Cardiology 2(3):339-341 (2017), Table 1: NHANES adults 20 and
+    over, age-adjusted, mg/dL. The declines were similar in people not on lipid-lowering drugs
+    (total cholesterol 205 to 193, LDL 127 to 115, triglycerides 121 to 94)."""
+
+    citation = (
+        "Rosinger et al., Trends in Total Cholesterol, Triglycerides, and Low-Density Lipoprotein "
+        "in US Adults, 1999-2014, JAMA Cardiology 2(3):339-341, 2017, "
+        "https://stacks.cdc.gov/view/cdc/91322"
+    )
+
+    # quantity: (1999-2000, 2013-2014)
+    lipidTrends = {
+        "total cholesterol (mean)": (204, 189),
+        "LDL (mean)": (126, 111),
+        "triglycerides (geometric mean)": (123, 97),
     }
 
 

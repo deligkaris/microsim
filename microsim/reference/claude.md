@@ -4,7 +4,7 @@ Figures from outside sources that a simulation result is compared with, or that 
 fit to. Numbers only: nothing here simulates, compares or fits.
 
 ```python
-from microsim.reference import GBD, Burke2024, Kantor2015, AFibPublished
+from microsim.reference import GBD, Burke2024, Kantor2015, Rosinger2017, AFibPublished
 ```
 
 | File | Class | Content |
@@ -13,6 +13,7 @@ from microsim.reference import GBD, Burke2024, Kantor2015, AFibPublished
 | `gbd_files.py` | | Reads the original GBD download from `gbd_files/` (see below) |
 | `papers.py` | `Burke2024` | The values the MICROSIM validation paper compared against (PLOS ONE 2024). |
 | | `Kantor2015` | Statin and BP drug use, NHANES 2007-2008, adults 20+ (JAMA 2015). |
+| | `Rosinger2017` | The fall of total cholesterol, LDL and triglycerides in US adults, 1999-2000 to 2013-2014 (JAMA Cardiology 2017). |
 | | `AFibPublished` | Diagnosed AFib by age in US populations of the 1990s (Kannel 1998, Go 2001). |
 
 ## Units and keys

@@ -1,7 +1,7 @@
 import unittest
 
 from microsim import reference
-from microsim.reference import GBD, AFibPublished, Burke2024, Kantor2015
+from microsim.reference import GBD, AFibPublished, Burke2024, Kantor2015, Rosinger2017
 from microsim.reference.gbd_files import read_results_tool_export
 
 # the name of each cause in the GBD file
@@ -64,9 +64,11 @@ class TestReference(unittest.TestCase):
 
     def test_every_class_is_exported(self):
         self.assertEqual(
-            {"GBD", "AFibPublished", "Burke2024", "Kantor2015"}, set(reference.__all__)
+            {"GBD", "AFibPublished", "Burke2024", "Kantor2015", "Rosinger2017"},
+            set(reference.__all__),
         )
         self.assertEqual(26.0, Kantor2015.baseline2007["anti-hypertensive use (%)"])
+        self.assertEqual((123, 97), Rosinger2017.lipidTrends["triglycerides (geometric mean)"])
         self.assertEqual(45.9, Burke2024.baseline2007["age, years (mean)"])
         self.assertEqual(9.0, AFibPublished.byAgeGroup[(80, 200)])
 

@@ -21,7 +21,7 @@ are marked, 26 of them on the mean. The model forms are in `microsim/risk_factor
 | # | Issue | Evidence | Status |
 |---|---|---|---|
 | 1.1 | SBP is low | about 5.5 mmHg, mostly under age 56 | open. Cohorts differ from the US population |
-| 1.2 | Triglycerides are high | about 19 mg/dL | deliberate. US triglycerides fell over these years and the models have no calendar time (see the comment in `risk_factors/cohort_risk_model_repository.py`) |
+| 1.2 | Triglycerides are high | about 19 mg/dL | deliberate. US triglycerides fell over these years (geometric mean 123 to 97 mg/dL, 1999-2000 to 2013-2014, Rosinger 2017 in `microsim/reference/papers.py`) and the models have no calendar time (see the comment in `risk_factors/cohort_risk_model_repository.py`) |
 | 1.3 | Physical activity is low at ages 66+ | 12 to 23 points | open |
 | 1.4 | Total cholesterol and LDL are high in women aged 36-45 | about 0.3 SD | open |
 | 1.5 | Spread | HDL about 20% too wide; A1c and creatinine too narrow | open |
