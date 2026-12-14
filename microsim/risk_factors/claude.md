@@ -4,7 +4,7 @@ This document provides detailed guidance for working with risk factors in the MI
 
 ## Overview
 
-The risk_factors module manages both static (demographic) and dynamic (time-varying) risk factors that drive individual health trajectories in the microsimulation. Risk factors are modeled using statistical models trained on NHANES and Kaiser Permanente data.
+The risk_factors module manages both static (demographic) and dynamic (time-varying) risk factors that drive individual health trajectories in the microsimulation. The yearly risk factor models are fit on pooled cohort data (`microsim_inputs/cohort/`); NHANES and Kaiser Permanente data supply the people a simulation starts with.
 
 **Key concepts:**
 - **Static risk factors**: Demographics that don't change over time (race, education, gender, smoking status, modality)
@@ -71,7 +71,7 @@ The framework supports multiple statistical model types for risk factor predicti
 Risk factor model parameters (regression coefficients, intercepts, variance) are stored in JSON files:
 - Location: `data/*CohortModelSpec.json`
 - Contains: Regression coefficients and model parameters for various risk factors (LDL, BMI, A1C, etc.)
-- Format: Cohort-specific (NHANES vs Kaiser)
+- One set of specs, used for every population type
 
 These JSON specifications are loaded by the model repositories and used to parameterize the statistical models.
 
@@ -129,7 +129,9 @@ on microsim's rounding rule.
 
 - `risk_factor.py`: Core enumerations (DynamicRiskFactorsType, StaticRiskFactorsType, CategoricalRiskFactorsType, ContinuousRiskFactorsType)
 - `risk_model_repository.py`: Base `RiskModelRepository` with bounds enforcement and model initialization helpers
-- `cohort_risk_model_repository.py`: Cohort-specific repositories (`CohortDynamicRiskFactorModelRepository`, `CohortStaticRiskFactorModelRepository`, and the helper `AlcoholCategoryModel`)
+- `risk_factor_bounds.py`: `RiskFactorBounds`, the lowest and highest value each dynamic risk factor may take (adults and children)
+- `cohort_risk_model_repository.py`: `CohortDynamicRiskFactorModelRepository`, which registers one model per dynamic risk factor, and `CohortStaticRiskFactorModelRepository`
+- `cohort_inputs.py`: `COHORT_INPUTS`, the table mapping every coefficient name of the cohort specs to a function of the Person
 - `initialization_model_repository.py`: `InitializationModelRepository` — seeds PVD, AFIB, WAIST, EDUCATION, ALCOHOL, MODALITY at Person construction
 - Individual model files:
   - `age_model.py`: Age progression
@@ -150,20 +152,21 @@ on microsim's rounding rule.
 
 ## Integration with Person Class
 
-Risk factors are stored in Person instances as:
+Every risk factor is an attribute of the Person, named after its enum value with an underscore in front:
 
 ```python
-# In person.py
-_staticRiskFactors: dict
-# Demographics that don't change (race, education, gender, smoking status, modality)
-# Set during Person initialization via InitializationRepository
+# In person/person.py
+person._gender            # static: one value
+person._sbp               # dynamic: a list with one value per wave, person._sbp[-1] is the latest
 
-_dynamicRiskFactors: dict[int, dict]
-# Time-varying factors (age, blood pressure, BMI, cholesterol, etc.)
-# Keyed by wave number, updated each simulation advance
+person._staticRiskFactors    # list of the static risk factor names, eg ["raceEthnicity", "gender", ...]
+person._dynamicRiskFactors   # list of the dynamic risk factor names, eg ["age", "sbp", ...]
 ```
 
-When a Person is advanced in time, dynamic risk factors are updated using the models from `RiskModelRepository` (accessed via `PopulationRepositoryType.DYNAMIC_RISK_FACTORS`).
+The values a Person starts with come from the population data (`person/person_factory.py`); risk
+factors that data does not hold are seeded by `InitializationModelRepository`. When a Person is
+advanced, each dynamic risk factor gets a new value from its model in the dynamic repository
+(accessed via `PopulationRepositoryType.DYNAMIC_RISK_FACTORS`), kept within `RiskFactorBounds`.
 
 ## Repository Pattern
 
@@ -183,25 +186,15 @@ Repositories are accessed through the Population's `PopulationRepositoryType.DYN
 
 ### Updating Model Parameters
 
-To modify risk factor model coefficients or parameters:
-
-1. **Edit cohort model specifications**:
-   - Locate the appropriate JSON file in `data/*CohortModelSpec.json`
-   - Update regression coefficients, intercepts, or variance parameters
-   - Ensure JSON structure matches expected schema
-
-2. **Modify model implementations**:
-   - Edit `*_risk_factor_model.py` files in `microsim/regression_models/`
-   - Update model logic, transformations, or estimation methods
-
-3. **Update risk factor enumerations**:
-   - Add/remove risk factors in `risk_factor.py`
-   - Update `DynamicRiskFactorsType` or `StaticRiskFactorsType` enums
-   - Specify category (Categorical vs Continuous)
-
-4. **Update repositories**:
-   - Modify `risk_model_repository.py` to register new models
-   - Update `cohort_risk_model_repository.py` for cohort-specific configurations
+- **Cohort models:** the spec files are generated, not edited by hand. Change the fit in
+  `microsim_inputs/cohort/` (`models.py` holds the choices per model), rebuild and install the specs
+  (`poetry run build-cohort-models --data <folder> --install`); see `microsim_inputs/cohort/claude.md`.
+- **How a spec is applied** (log scale, noise, on/off rule): the model classes in
+  `microsim/regression_models/` and the helpers in `risk_model_repository.py`.
+- **Which model a risk factor uses:** `CohortDynamicRiskFactorModelRepository` in
+  `cohort_risk_model_repository.py`.
+- **A new term in a spec** needs an entry in `COHORT_INPUTS` (`cohort_inputs.py`); a coefficient with
+  no input fails when the model is built.
 
 ### Adding a New Risk Factor
 
@@ -210,8 +203,8 @@ To add a completely new risk factor:
 1. Add enum entry to `risk_factor.py` (either `DynamicRiskFactorsType` or `StaticRiskFactorsType`)
 2. Create model file if needed (e.g., `new_risk_factor_model.py`)
 3. Add model specification to `data/*CohortModelSpec.json` if using statistical model
-4. Register model in appropriate repository (`risk_model_repository.py` or initialization repository)
-5. Update `person.py` to track the new risk factor
+4. Register the model in `cohort_risk_model_repository.py` (or `initialization_model_repository.py` for a starting value)
+5. Give it a starting value in `person/person_factory.py` and bounds in `risk_factor_bounds.py`
 6. Add it to the input table of every model that uses it (`cohort_inputs.py` for cohort specs, `_INPUTS` in each outcome model file)
 
 ## Common Tasks
@@ -220,13 +213,15 @@ To add a completely new risk factor:
 
 ```python
 # Static risk factors
-gender = person._staticRiskFactors[StaticRiskFactorsType.GENDER]
-race = person._staticRiskFactors[StaticRiskFactorsType.RACE_ETHNICITY]
+gender = person._gender
+race = person._raceEthnicity
 
-# Dynamic risk factors (at specific wave)
-wave = 5
-sbp = person._dynamicRiskFactors[wave][DynamicRiskFactorsType.SBP]
-age = person._dynamicRiskFactors[wave][DynamicRiskFactorsType.AGE]
+# Dynamic risk factors: one value per wave
+sbpNow = person._sbp[-1]
+ageAtStart = person._age[0]
+
+# or by name
+sbpNow = getattr(person, "_" + DynamicRiskFactorsType.SBP.value)[-1]
 ```
 
 ### Using Risk Factors in Outcome Models
@@ -235,22 +230,10 @@ Each model has an input table mapping its coefficient names to functions of the 
 
 ### Testing Risk Factor Models
 
-Risk factor tests are found in `test/test_risk_model_repository.py`, `test/test_linear_risk_factor_model.py`, `test/test_risk_factor_advance_with_fixture_models.py`, and related files. Common test patterns:
-
-```python
-import unittest
-from microsim.population import PopulationFactory
-
-
-class TestRiskFactorModel(unittest.TestCase):
-    def setUp(self):
-        self.pop = PopulationFactory.get_nhanes_population(n=100, year=1999)
-
-    def test_risk_factor_progression(self):
-        # Test that risk factors evolve correctly over time
-        self.pop.advance(years=1)
-        # Assert expected behavior
-```
+Risk factor tests are in `test/test_risk_model_repository.py`, `test/test_linear_risk_factor_model.py`,
+`test/test_risk_factor_advance_with_fixture_models.py` and related files. The fit functions of the cohort
+models are tested in `microsim_inputs/test/`. Guidelines for tests that draw random numbers:
+`test/claude.md`.
 
 ## Cross-References
 
@@ -258,5 +241,5 @@ class TestRiskFactorModel(unittest.TestCase):
 - **Trial framework**: `../trials/claude.md`
 - **Outcome models**: `../outcomes/` (outcomes depend on risk factors for predictions)
 - **Treatment strategies**: `../treatment_strategies/` (treatments modify risk factors)
-- **Person class**: `../person.py` (risk factor storage and evolution)
+- **Person class**: `../person/person.py` (risk factor storage and evolution)
 - **Model inputs**: `cohort_inputs.py` and `../regression_models/model_inputs.py` (risk factor usage in models)

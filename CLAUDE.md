@@ -207,7 +207,7 @@ cases per 100,000 a year by age and gender (`Validation.afib_incidence`): the ch
 
 **Risk Factors** (`risk_factors/risk_factor.py`):
 - Static: `gender`, `raceEthnicity`, `education`, `smokingStatus`, `modality`
-- Dynamic: `age`, `sbp`, `dbp`, `a1c`, `hdl`, `ldl`, `trig`, `totChol`, `bmi`, `physicalActivity`, `afib`, `waist`, `alcoholDrinksPerWeek`, `creatinine`, `pvd`
+- Dynamic: `age`, `sbp`, `dbp`, `a1c`, `hdl`, `ldl`, `trig`, `totChol`, `bmi`, `anyPhysicalActivity`, `afib`, `waist`, `alcoholDrinksPerWeek`, `creatinine`, `pvd`
 - Categories: Categorical vs Continuous
 - **See `microsim/risk_factors/claude.md` for detailed risk factor documentation**
 
