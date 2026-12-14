@@ -156,11 +156,11 @@ Every risk factor is an attribute of the Person, named after its enum value with
 
 ```python
 # In person/person.py
-person._gender            # static: one value
-person._sbp               # dynamic: a list with one value per wave, person._sbp[-1] is the latest
+person._gender  # static: one value
+person._sbp  # dynamic: a list with one value per wave, person._sbp[-1] is the latest
 
-person._staticRiskFactors    # list of the static risk factor names, eg ["raceEthnicity", "gender", ...]
-person._dynamicRiskFactors   # list of the dynamic risk factor names, eg ["age", "sbp", ...]
+person._staticRiskFactors  # list of the static risk factor names, eg ["raceEthnicity", "gender", ...]
+person._dynamicRiskFactors  # list of the dynamic risk factor names, eg ["age", "sbp", ...]
 ```
 
 The values a Person starts with come from the population data (`person/person_factory.py`); risk

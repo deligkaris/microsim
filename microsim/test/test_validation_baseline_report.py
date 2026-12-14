@@ -42,11 +42,6 @@ class TestBaselineReport(unittest.TestCase):
         published = Burke2024.treatmentEffects["stroke RR, 1 BP medication added"]
         self.assertEqual([f"{published:.2f}", "0.81"], stroke[-2:])
 
-    def test_lipid_trend_note_quotes_the_published_falls(self):
-        note = Validation._lipid_trend_note()
-        for text in ("total cholesterol (mean) 204 to 189", "LDL (mean) 126 to 111", "97"):
-            self.assertIn(text, note)
-
 
 class TestEventRatesNextToPublished(unittest.TestCase):
     def test_published_rates_sit_next_to_the_simulated_ones(self):

@@ -18,7 +18,7 @@ from microsim.trials.trial_outcome_assessor_factory import TrialOutcomeAssessorF
 from microsim.trials.trial_outcome_assessor import AnalysisType
 from microsim.trials.trial_type import TrialType
 from microsim.outcomes.outcome import OutcomeType
-from microsim.reference import GBD, Burke2024, Kantor2015, Rosinger2017
+from microsim.reference import GBD, Burke2024, Kantor2015
 
 
 class Validation:
@@ -452,7 +452,6 @@ class Validation:
                 "NHANES 2017 as Burke 2024 quotes it (Fig 2 text): "
                 + ", ".join([f"{rf} {stat} {value:g}" for (rf, stat), value in quoted.items()])
             )
-        print(Validation._lipid_trend_note())
         pop.print_lastyear_summary_comparison(nhanesPop)
         Validation._print_section("VALIDATION OF CV EVENT INCIDENCE AND MORTALITY")
         cvRates = pop.get_cv_standardized_rates()
@@ -465,7 +464,7 @@ class Validation:
         )
         Validation._print_section("VALIDATION OF NEW AFIB CASES AGAINST GBD (NHANES has no AFib)")
         afibIncidence = Validation.afib_incidence(pop)
-        Validation._print_sources(Burke_2024=Burke2024, Rosinger_2017=Rosinger2017, GBD_2019=GBD)
+        Validation._print_sources(Burke_2024=Burke2024, GBD_2019=GBD)
         return {
             "byGroup": byGroup,
             "afibIncidence": afibIncidence,
@@ -540,19 +539,6 @@ class Validation:
     # ==========================================================================
     # The NHANES validation results next to the published values of Burke2024
     # ==========================================================================
-
-    @staticmethod
-    def _lipid_trend_note():
-        """Why simulated lipids can sit above a later NHANES: the US means fell over time
-        (Rosinger2017) and the cohort models have no calendar time."""
-        trends = ", ".join(
-            f"{quantity} {start} to {end}"
-            for quantity, (start, end) in Rosinger2017.lipidTrends.items()
-        )
-        return (
-            "US lipids fell from 1999-2000 to 2013-2014 (Rosinger 2017, adults 20+, age-adjusted, "
-            f"mg/dL): {trends}; the models have no calendar time and do not follow this"
-        )
 
     @staticmethod
     def _print_section(title):
