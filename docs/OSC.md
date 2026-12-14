@@ -67,8 +67,8 @@ if __name__ == "__main__":
   file, and without the guard every worker would rerun the whole job.
 - **`nWorkers` = the cores you ask for** with `--ntasks-per-node`.
 - **Print the Python version**; a manuscript will need it.
-- The validation functions run the same way, for example
-  `Validation.nhanes_treatment_effects(sampleSize=2000000, nWorkers=...)` inside the guard.
+- The validation functions run the same way. `docs/examples/nhanesValidation.py` is a ready job that
+  runs the whole NHANES validation and brings back its log and figure.
 
 ## Setting up as a new user
 
