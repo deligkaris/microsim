@@ -125,14 +125,6 @@ after 10; the history mean has weight 0.92 in the target (0.049 in the spec, aft
 The alcohol amount uses form 1 to 4; the count of further BP drugs is chained over the gap like 5,
 on microsim's rounding rule.
 
-**Validation, and what is still off.** NHANES 1999 adults advanced 18 years against NHANES 2017
-(`Validation.nhanes_over_time_by_group()` in `validation.py` prints the comparison by age group, sex,
-race, and sex by age group, and marks the cells that are off):
-with the mean within 0.3 NHANES standard deviations (10 points for shares) and the spread within
-0.7-1.3, 14 of 96 cells by age group are off, 7 of them on the mean; over all five tables 55 of
-336, 26 on the mean (varies by run). What is off, with the evidence and the status of each item, is
-listed in section 1 of `docs/KNOWN_ISSUES.md`.
-
 ## Key Files in This Module
 
 - `risk_factor.py`: Core enumerations (DynamicRiskFactorsType, StaticRiskFactorsType, CategoricalRiskFactorsType, ContinuousRiskFactorsType)
